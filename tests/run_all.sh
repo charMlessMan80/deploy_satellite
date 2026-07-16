@@ -24,6 +24,7 @@ REQUIRED_SUITES=(
   tests/test_post_checks.sh
   tests/test_pretask_blocking.sh
   tests/test_no_secrets.sh
+  tests/test_no_devpaths.sh
 )
 
 # 1) Présence + exécutabilité (un chmod oublié doit ROUGIR, pas passer).

@@ -24,11 +24,17 @@ pulp_min_size_gb: 1
 pgsql_min_size_gb: 1
 
 # Répertoire des certificats déposés « sur le seed », côté harnais.
-certs_src_dir: /home/mahieumi/workspace/ansible/claude_satellite/tests/certs/test
+# Dérivé de inventory_dir, JAMAIS un chemin absolu en dur : ces group_vars sont chargées
+# DEPUIS tests/inventory/, donc inventory_dir y pointe toujours — quel que soit le playbook
+# sonde, qui est souvent un mktemp dans /tmp (playbook_dir vaudrait alors /tmp). Un chemin
+# figé sur le disque d'un dev ne survit pas à un renommage/clone du dépôt. Cf. garde-fou
+# tests/test_no_devpaths.sh.
+certs_src_dir: "{{ inventory_dir }}/../certs/test"
 # Destination écrivable sans root pour le harnais (la vraie valeur /root/certs exige root).
 certs_dest_dir: /tmp/satellite-certs-test
 # Répertoire des stubs préfixé au PATH quand simulate=true (faux katello-certs-check, etc.).
-stubs_dir: /home/mahieumi/workspace/ansible/claude_satellite/tests/stubs
+# Dérivé de inventory_dir, même raison que certs_src_dir ci-dessus.
+stubs_dir: "{{ inventory_dir }}/../stubs"
 
 # Valeurs RHSM factices (register stubé). rhsm_org_id est commun (all/) via vault ; on le
 # concrétise ici car le harnais n'a pas de vault. rhsm_activation_key est une clé d'env.

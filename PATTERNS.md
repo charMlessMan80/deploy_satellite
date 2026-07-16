@@ -86,3 +86,33 @@ ils plantent à la **première référence**, qui doit donc venir après le verr
 | `certificates` | `certs_owner`/`certs_group` | oui |
 | `subscription` | `manage_os_updates` | oui |
 | `satellite_installer` | — (aucune var de commodité) | s.o. |
+
+## 6. Un chemin vers du contenu du dépôt se DÉRIVE, il ne se fige pas
+
+**Toute variable qui pointe du contenu du dépôt (fixtures de test, stubs, playbooks) se
+dérive de son ancrage runtime — jamais un chemin absolu écrit en dur.** Un chemin absolu est
+par nature lié à une machine : il ne survit ni au clone ni au renommage du dépôt.
+
+3ᵉ occurrence de la famille « le chemin n'a pas suivi le déplacement » : après le renommage
+`claude_satellite` → `deploy_satellite`, `certs_src_dir` et `stubs_dir` du double de test
+pointaient encore `/home/<dev>/.../claude_satellite/tests/...` — un dossier qui n'existe plus,
+d'où 6 suites rouges. Les deux premières occurrences étaient de la même forme.
+
+Deux pièges, tranchés une fois pour toutes :
+
+- **L'ancrage est `inventory_dir`, pas `playbook_dir`.** Les suites jouent un playbook sonde
+  créé par `mktemp` dans `/tmp` : son `playbook_dir` vaut `/tmp`. `inventory_dir`, lui, suit
+  l'inventaire d'où viennent les group_vars (`tests/inventory/`) — stable quel que soit le
+  playbook. Prouve la dérivation (elle pointe sur un dossier réel), ne la suppose pas.
+- **Le garde-fou attrape la FAMILLE, pas l'instance.** `tests/test_no_devpaths.sh` refuse
+  *tout* chemin absolu dans les group_vars (réels + test) **sauf** les destinations-cible
+  explicitement autorisées ; il ne recherche jamais un nom de dossier de dev précis (pas de
+  `grep « claude_satellite »`, qui ne ferait que corriger la dernière guerre). La seule
+  comparaison de chaînes est l'allowlist de ces dests (`/root/certs`,
+  `/etc/foreman-installer/...`, `/tmp/*-test*`) ; chaque entrée est un acte délibéré (comme
+  `REQUIRED_SUITES`), pas un oubli.
+- **L'allowlist est le maillon faible, donc elle s'auto-contrôle.** Aucune de ses entrées ne
+  peut être sous `/home`/`/Users` (où vivent les checkouts) : y glisser un chemin de dev pour
+  faire taire le test réarmerait le bug. Ce méta-contrôle rend le contournement **bruyant**
+  (il faut aussi désarmer l'auto-contrôle), pas impossible — aucun garde-fou ne se protège à
+  l'infini ; le dernier rempart reste la revue du diff.
