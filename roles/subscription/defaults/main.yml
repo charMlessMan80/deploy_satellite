@@ -1,0 +1,16 @@
+---
+# Patcher le système avant l'installation. TRUE par défaut : un Satellite ne s'installe pas
+# sur un RHEL non à jour. Mis à false UNIQUEMENT dans le harnais (conteneur sans repos) et
+# VERROUILLÉ hors satellite_test (cf. PATTERNS.md). Role default (pas group_vars/all) pour
+# rester disponible quel que soit l'inventaire, y compris le conteneur de test.
+manage_os_updates: true
+
+# À VÉRIFIER : forme EXACTE des identifiants de repos pour Satellite 6.19 sur RHEL 9
+# x86_64. Ils changent de forme selon la version majeure/mineure de Satellite — NE PAS les
+# inventer avec assurance. À confronter à `subscription-manager repos --list` sur une cible
+# réellement enregistrée avant le premier run de production.
+subscription_repos:
+  - rhel-9-for-x86_64-baseos-rpms
+  - rhel-9-for-x86_64-appstream-rpms
+  - satellite-6.19-for-rhel-9-x86_64-rpms
+  - satellite-maintenance-6.19-for-rhel-9-x86_64-rpms

@@ -1,0 +1,15 @@
+---
+galaxy_info:
+  role_name: preflight
+  namespace: satellite_deploy
+  author: satellite-deploy
+  description: >-
+    Contrôles de pré-vol bloquants exécutés avant tout déploiement Satellite.
+    Aucune modification de la cible : lecture, résolution, assertions.
+  license: MIT
+  min_ansible_version: "2.14"
+  platforms:
+    - name: EL
+      versions:
+        - "9"
+dependencies: []

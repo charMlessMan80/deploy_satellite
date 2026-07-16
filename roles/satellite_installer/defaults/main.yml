@@ -1,0 +1,41 @@
+---
+# Profil de tuning imposé : `default`. Les profils supérieurs ne servent qu'au-delà de
+# 5000 hôtes ; sur-allouer les workers Puma/Dynflow dégrade les performances.
+satellite_tuning: default
+
+# Chemins des certificats sur la cible, dérivés de certs_dest_dir. Role default (pas
+# group_vars/all) pour rester disponible quel que soit l'inventaire, conteneur inclus.
+# Seul satellite_installer les consomme (certificates n'utilise que certs_dest_dir).
+satellite_server_cert: "{{ certs_dest_dir }}/server.crt"
+satellite_server_key: "{{ certs_dest_dir }}/server.key"
+satellite_ca_bundle: "{{ certs_dest_dir }}/ca-bundle.crt"
+
+# ─── Ligne satellite-installer : SOURCE UNIQUE ────────────────────────────────────────
+# Construite une seule fois, utilisée telle quelle pour le --noop ET le run réel. On ne
+# maintient JAMAIS deux chaînes qui pourraient diverger entre ce qu'on teste et ce qu'on
+# exécute. Toute option ajoutée ici l'est pour les deux passes, automatiquement.
+#
+# À VÉRIFIER (les noms d'options changent d'une mineure Satellite à l'autre — une option
+# plausible mais périmée passe lint/--check/stub et n'échoue que sur la VM de prod) :
+#   - le nom du scénario (--scenario satellite)
+#   - les options --certs-server-cert / --certs-server-key / --certs-server-ca-cert
+#   - --foreman-proxy-plugin-remote-execution-script-mode (forme exacte en 6.19)
+satellite_installer_args:
+  # Les 9 options d'architecture imposées (ne pas modifier sans validation) :
+  - "--foreman-proxy-dns false"
+  - "--foreman-proxy-dhcp false"
+  - "--foreman-proxy-tftp true"
+  - "--foreman-proxy-httpboot true"
+  - "--foreman-proxy-puppet false"
+  - "--foreman-proxy-puppetca false"
+  - "--foreman-proxy-plugin-remote-execution-script-mode pull-mqtt"
+  - "--enable-foreman-plugin-discovery"
+  - "--foreman-proxy-bmc true"
+  # Tuning imposé :
+  - "--tuning {{ satellite_tuning }}"
+  # Certificats custom dès le premier run (validés par preflight + certificates) :
+  - "--certs-server-cert {{ satellite_server_cert }}"
+  - "--certs-server-key {{ satellite_server_key }}"
+  - "--certs-server-ca-cert {{ satellite_ca_bundle }}"
+  # Mot de passe admin initial :
+  - "--foreman-initial-admin-password {{ satellite_admin_password }}"

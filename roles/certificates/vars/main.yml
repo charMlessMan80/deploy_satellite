@@ -1,0 +1,8 @@
+---
+# Environnement de la tâche katello-certs-check. Sous simulate, on préfixe le PATH par le
+# répertoire des stubs pour que le faux katello-certs-check soit trouvé. En réel (simulate
+# false), dictionnaire vide → la vraie commande de la cible est utilisée, PATH inchangé.
+# Jinja n'évalue que la branche retenue : stubs_dir n'est lu que sous simulate.
+_certificates_env: >-
+  {{ {'PATH': stubs_dir ~ ':' ~ (ansible_env.PATH | default('/usr/bin:/usr/sbin:/bin:/sbin'))}
+     if (simulate | bool) else {} }}

@@ -1,0 +1,56 @@
+---
+# ── Double de test canonique du groupe satellite_test ─────────────────────────
+# Ce fichier remplace les group_vars d'environnement (satellite_prod / satellite_qual)
+# quand le harnais tourne contre le conteneur. Il doit contenir AU MOINS toutes les
+# clés définies dans group_vars/satellite_prod/ et group_vars/satellite_qual/, sinon
+# un rôle lirait une variable absente et le test passerait pour une mauvaise raison.
+#
+# tests/test_vars_symmetry.sh échoue si une clé d'environnement manque ici.
+#
+# Valeurs FACTICES explicites. Le TLD .invalid est réservé (RFC 6761) : il ne résoudra
+# jamais par accident, aucun risque de taper une vraie machine depuis le harnais.
+#
+# simulate=true UNIQUEMENT ici : le rôle preflight n'accepte ce mode que pour les hôtes
+# du groupe satellite_test. Sur prod/qual, all/main.yml impose simulate=false.
+simulate: true
+env_name: test
+expected_seed: localhost          # neutralisé sous simulate (contrôle de seed)
+satellite_fqdn: test-satellite.invalid
+satellite_org: TEST_ORG
+
+# Seuils de vérification des montages (jamais de création : cf. CLAUDE.md).
+# Valeurs volontairement basses : le conteneur n'a pas de vrais volumes XFS 500 Go.
+pulp_min_size_gb: 1
+pgsql_min_size_gb: 1
+
+# Répertoire des certificats déposés « sur le seed », côté harnais.
+certs_src_dir: /home/mahieumi/workspace/ansible/claude_satellite/tests/certs/test
+# Destination écrivable sans root pour le harnais (la vraie valeur /root/certs exige root).
+certs_dest_dir: /tmp/satellite-certs-test
+# Répertoire des stubs préfixé au PATH quand simulate=true (faux katello-certs-check, etc.).
+stubs_dir: /home/mahieumi/workspace/ansible/claude_satellite/tests/stubs
+
+# Valeurs RHSM factices (register stubé). rhsm_org_id est commun (all/) via vault ; on le
+# concrétise ici car le harnais n'a pas de vault. rhsm_activation_key est une clé d'env.
+rhsm_org_id: "1234567"
+rhsm_activation_key: "test-activation-key"
+
+# Le conteneur n'a pas de repos : on désactive dnf update + reboot. Verrouillé hors
+# satellite_test par le rôle subscription.
+manage_os_updates: false
+
+# Mot de passe admin factice (installer stubé) et fichier de réponses écrivable pour tester
+# l'idempotence (touch puis run → installer sauté).
+satellite_admin_password: "test-admin-pw"
+installer_answers_file: /tmp/satellite-answers-test.yaml
+
+# Miroir des vars communes de group_vars/all que le conteneur doit voir (le gardien de
+# symétrie vérifie all/ ⊆ ce double). Valeur neutre : le conteneur n'utilise pas le SSH.
+ansible_ssh_common_args: ""
+
+# Overrides os_prep pour le conteneur UBI (pas de vrai AD ; paquets/services réels gérés
+# quand le Containerfile existera). DC factice (.invalid) et liste de paquets vide pour
+# l'instant → la tâche dnf se saute proprement (when: length > 0).
+ad_dc_ntp_servers:
+  - "ntp-test.invalid"
+os_prep_base_packages: []

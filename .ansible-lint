@@ -1,0 +1,13 @@
+---
+# Config ansible-lint.
+exclude_paths:
+  - collections/
+  - tests/certs/
+  - tests/stubs/
+
+skip_list:
+  # Nos variables sont VOLONTAIREMENT partagées entre rôles (satellite_server_cert, certs_*,
+  # installer_answers_file…) ou sont des boutons publics documentés (manage_os_updates, cf.
+  # PATTERNS.md). Le préfixe par nom de rôle contredit ce design et donnerait des noms
+  # illisibles (satellite_installer_satellite_server_cert). On assume ce choix.
+  - var-naming[no-role-prefix]

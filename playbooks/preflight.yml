@@ -1,0 +1,11 @@
+---
+# Point d'entrée standalone du pré-vol. N'exécute QUE le rôle preflight, sans aucune
+# modification de la cible. Le même rôle est appelé en pre_tasks de deploy_satellite.yml :
+# un garde-fou qu'on peut oublier de lancer n'est pas un garde-fou. Ce playbook sert à
+# valider une cible avant de déclencher le déploiement.
+- name: "Pré-vol Satellite (lecture seule, tous contrôles bloquants sauf le débit disque)"
+  hosts: all
+  gather_facts: true
+  become: true
+  roles:
+    - preflight

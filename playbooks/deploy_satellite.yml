@@ -1,0 +1,47 @@
+---
+# Déploiement greenfield d'un Red Hat Satellite 6.19. À lancer DEPUIS LA RACINE via
+# ./run.sh, en désignant explicitement un inventaire (qualif d'abord, prod ensuite) :
+#   ./run.sh playbooks/deploy_satellite.yml -i inventory/qual.yml
+#   ./run.sh playbooks/deploy_satellite.yml -i inventory/prod.yml
+#
+# NON IDEMPOTENT PAR CONCEPTION : un second run complet échoue VOLONTAIREMENT à
+# preflight/check_pristine (VM déjà installée). Ce n'est pas un bug — c'est la sécurité qui
+# empêche de relancer l'installer sur un Satellite configuré. Pour réinstaller : VM neuve
+# (Kickstart), jamais désarmement du contrôle. Voir README (« greenfield one-shot »).
+#
+# Ce playbook CÂBLE, il ne décide pas : aucune logique ici, tout vit dans les rôles. Une
+# condition qui mériterait un `when` complexe appartient à un rôle, pas à ce fichier.
+- name: "Déploiement Red Hat Satellite 6.19 (greenfield, one-shot)"
+  hosts: all
+  gather_facts: true
+  become: true
+  # Sur un déploiement d'infrastructure, un échec partiel entre les deux Satellite est pire
+  # qu'un arrêt net : au premier problème, on stoppe tout.
+  any_errors_fatal: true
+
+  # preflight en pre_tasks (PAS en premier rôle) : s'il échoue, aucun rôle ne tourne —
+  # garantie plus forte qu'un rôle en tête de liste.
+  pre_tasks:
+    - name: "Pré-vol bloquant (prérequis vérifiés avant toute modification)"
+      ansible.builtin.import_role:
+        name: preflight
+
+  # Ordre : os_prep prépare l'OS ; certificates VALIDE les certs (katello-certs-check) AVANT
+  # que subscription n'enregistre au CDN et ne patche — échouer tôt sur un cert invalide
+  # coûte un re-run, échouer tard coûte une VM à reconstruire.
+  roles:
+    - os_prep
+    - certificates
+    - subscription
+    - satellite_installer
+    - post_checks
+
+  post_tasks:
+    - name: "Ce qui reste MANUEL après cette installation"
+      ansible.builtin.debug:
+        msg:
+          - "Satellite {{ satellite_fqdn }} : INSTALLÉ, pas encore CONFIGURÉ."
+          - "La configuration fonctionnelle vit dans un AUTRE dépôt (appliquée par AAP) :"
+          - "  organisations, manifest/repos, content views, activation keys, host groups, LDAPS."
+          - "Ne considère PAS ce Satellite prêt à l'emploi tant que cette configuration"
+          - "n'est pas appliquée. Ce playbook installe ; il ne configure pas."

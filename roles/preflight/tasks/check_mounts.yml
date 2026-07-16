@@ -1,0 +1,31 @@
+---
+# Montages dédiés VÉRIFIÉS, jamais créés (le layout LVM/XFS vient du Kickstart). XFS
+# obligatoire sur /var/lib/pulp : ext4 sature les inodes à cause des liens symboliques
+# de Pulp. Neutralisé sous simulate : le conteneur n'a pas de volumes XFS dédiés.
+#
+# L'expression est en un seul bloc avec `and` pour bénéficier du court-circuit Jinja :
+# si le point de montage est absent (_m vide), _m[0] n'est jamais évalué.
+- name: "Montages dédiés : présents, XFS, dimensionnés, sur périphérique distinct de /"
+  ansible.builtin.assert:
+    that: >-
+      _m | length == 1
+      and _m[0].fstype == 'xfs'
+      and _m[0].size_total >= (item.min_gb | int) * 1073741824
+      and _m[0].device != _root_device
+    fail_msg: >-
+      {{ item.path }} non conforme. Exigences : point de montage dédié présent, fstype
+      xfs, taille ≥ {{ item.min_gb }} Go, périphérique ≠ celui de /. Corrige le layout
+      LVM/XFS dans le Kickstart — ce dépôt ne crée aucun système de fichiers.
+    success_msg: >-
+      {{ item.path }} conforme ({{ (_m[0].size_total / 1073741824) | round(1) }} Go, xfs).
+    quiet: true
+  vars:
+    _m: "{{ ansible_mounts | selectattr('mount', 'equalto', item.path) | list }}"
+    _root_device: >-
+      {{ (ansible_mounts | selectattr('mount', 'equalto', '/') | list | first).device }}
+  loop:
+    - { path: "{{ pulp_mount }}", min_gb: "{{ pulp_min_size_gb }}" }
+    - { path: "{{ pgsql_mount }}", min_gb: "{{ pgsql_min_size_gb }}" }
+  loop_control:
+    label: "{{ item.path }}"
+  when: not (simulate | bool)

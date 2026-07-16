@@ -1,0 +1,16 @@
+---
+galaxy_info:
+  role_name: satellite_installer
+  namespace: satellite_deploy
+  author: satellite-deploy
+  description: >-
+    Exécute satellite-installer avec les options d'architecture imposées. Dry-run (--noop)
+    systématique et affiché AVANT le run réel ; la ligne de commande est construite une
+    seule fois (aucune divergence noop/run). Idempotent (garde sur le fichier de réponses).
+  license: MIT
+  min_ansible_version: "2.14"
+  platforms:
+    - name: EL
+      versions:
+        - "9"
+dependencies: []

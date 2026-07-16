@@ -1,0 +1,25 @@
+---
+# Rend exécutable le contrat « lancer depuis la racine du dépôt ». Ansible ne charge
+# ansible.cfg que dans le CWD (il ne remonte pas l'arborescence) : lancé ailleurs, les
+# rôles et les chemins relatifs cassent avec une erreur cryptique « rôle introuvable ».
+# Ici on échoue tôt et clairement. Indépendant de playbook_dir (donc robuste aux probes
+# de test) : on vérifie la présence des marqueurs du dépôt dans le CWD réel.
+- name: "Marqueur de racine (ansible.cfg) dans le répertoire d'invocation"
+  ansible.builtin.stat:
+    path: "{{ lookup('env', 'PWD') }}/ansible.cfg"
+  delegate_to: localhost
+  become: false
+  run_once: true
+  changed_when: false
+  check_mode: false   # lecture seule
+  register: _preflight_root_marker
+
+- name: "Le playbook doit être lancé depuis la racine du dépôt"
+  ansible.builtin.assert:
+    that: _preflight_root_marker.stat.exists
+    fail_msg: >-
+      Lancé hors de la racine du dépôt (CWD = {{ lookup('env', 'PWD') }}). Ansible ne lit
+      ansible.cfg que dans le CWD : ailleurs, rôles et chemins relatifs cassent. Reviens à
+      la racine (cd) ou lance via ./run.sh.
+    success_msg: "Invocation depuis la racine du dépôt : OK."
+    quiet: true

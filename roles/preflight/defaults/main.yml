@@ -1,0 +1,11 @@
+---
+# Chemins et seuils du pré-vol. Surchargeable par group_vars si un site diverge.
+pulp_mount: /var/lib/pulp
+pgsql_mount: /var/lib/pgsql
+
+# Sous ce débit : avertissement, jamais blocage. Un disque lent n'empêche pas
+# l'installation, il rend les publications de content views pénibles.
+disk_min_mbs: 80
+
+# installer_answers_file n'est plus défini ici : c'est une var commune
+# (inventory/group_vars/all) partagée avec le rôle satellite_installer.

@@ -1,0 +1,22 @@
+---
+# Config yamllint. Sévère sur la structure, tolérant sur la longueur de ligne (les
+# commentaires « pourquoi » sont parfois longs, et c'est voulu).
+extends: default
+
+rules:
+  line-length:
+    max: 120
+    level: warning
+  braces:
+    min-spaces-inside: 0
+    max-spaces-inside: 1
+  comments:
+    min-spaces-from-content: 1
+  comments-indentation: disable
+  truthy:
+    allowed-values: ["true", "false"]
+    check-keys: false
+
+ignore: |
+  collections/
+  tests/certs/

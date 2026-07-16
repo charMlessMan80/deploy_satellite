@@ -1,0 +1,4 @@
+---
+# Vault QUALIFICATION — copier en vault.yml (gitignoré) dans ce même dossier, puis chiffrer.
+# Clé d'activation propre à la qualif : manifest dédié, distinct de la production.
+vault_rhsm_activation_key: "<<QUAL_ACTIVATION_KEY>>"

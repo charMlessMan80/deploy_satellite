@@ -1,0 +1,8 @@
+---
+# Vault PRODUCTION — copier en vault.yml (gitignoré) dans ce même dossier, puis chiffrer :
+#   cp inventory/group_vars/satellite_prod/vault.yml.example inventory/group_vars/satellite_prod/vault.yml
+#   ansible-vault encrypt inventory/group_vars/satellite_prod/vault.yml
+#
+# Ne contient QUE des secrets propres à la production. Chaque environnement a son propre
+# abonnement (CDN pour les deux) : la clé d'activation prod ne doit jamais servir en qualif.
+vault_rhsm_activation_key: "<<PROD_ACTIVATION_KEY>>"

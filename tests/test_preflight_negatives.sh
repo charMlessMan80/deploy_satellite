@@ -1,0 +1,99 @@
+#!/usr/bin/env bash
+# Cas NÉGATIFS du preflight. « Un contrôle bloquant dont on n'a jamais vu l'échec est un
+# contrôle dont on ne sait pas s'il bloque. » On force chaque condition d'échec couvrable
+# hors machine cible et on vérifie que le playbook échoue AVEC le bon message actionnable.
+#
+# Couverts ici : guard_simulate, check_pristine, check_placeholders, check_certificate.
+# Non couverts (seed, dns, mounts, selinux/crypto, débit) : cf. tests/README.md, ils
+# nécessitent une VM/AD non représentable en conteneur UBI.
+set -uo pipefail
+
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "${REPO_ROOT}"
+
+CONTAINER="tests/inventory/container.yml"
+PROD="inventory/prod.yml"
+CERTS_WRONG="${REPO_ROOT}/tests/certs/wrong"
+
+if [[ ! -d "${REPO_ROOT}/tests/certs/test" || ! -d "${CERTS_WRONG}" ]]; then
+  echo "Certs de test absents — lance d'abord : make test-certs" >&2
+  exit 2
+fi
+
+PROBE="$(mktemp /tmp/preflight_probe.XXXXXX.yml)"
+FAKE_ANSWERS="$(mktemp /tmp/satellite-answers.XXXXXX.yaml)"
+trap 'rm -f "${PROBE}" "${FAKE_ANSWERS}"' EXIT
+
+# Probe minimal : exécute le rôle sans become ni facts (les contrôles couvrables n'en
+# ont pas besoin ; les autres sont sautés sous simulate).
+cat > "${PROBE}" <<'EOF'
+- hosts: all
+  gather_facts: false
+  become: false
+  roles:
+    - preflight
+EOF
+
+fails=0
+
+assert_fail() {  # desc  motif  -- <args ansible-playbook>
+  local desc="$1" pat="$2"; shift 2
+  local out rc
+  out="$(ansible-playbook "${PROBE}" "$@" 2>&1)"; rc=$?
+  if [[ ${rc} -ne 0 ]] && grep -qF "${pat}" <<<"${out}"; then
+    echo "OK  (échec attendu) : ${desc}"
+  else
+    echo "KO  : ${desc} — rc=${rc}, motif « ${pat} » absent" >&2
+    fails=$((fails + 1))
+  fi
+}
+
+assert_pass() {  # desc  -- <args ansible-playbook>
+  local desc="$1"; shift 1
+  local out rc
+  out="$(ansible-playbook "${PROBE}" "$@" 2>&1)"; rc=$?
+  if [[ ${rc} -eq 0 ]]; then
+    echo "OK  (succès attendu) : ${desc}"
+  else
+    echo "KO  : ${desc} — rc=${rc}" >&2
+    tail -n 5 <<<"${out}" >&2
+    fails=$((fails + 1))
+  fi
+}
+
+# a) guard_simulate : simulate=true sur un inventaire réel -> refus absolu
+assert_fail "guard_simulate refuse simulate=true sur prod" \
+  "simulate=true sur un inventaire réel" \
+  -i "${PROD}" -e simulate=true -e ansible_connection=local
+
+# b) check_pristine : satellite-answers.yaml présent -> cible non vierge
+assert_fail "check_pristine refuse une cible déjà installée" \
+  "satellite-installer a déjà tourné" \
+  -i "${CONTAINER}" -e ansible_connection=local -e installer_answers_file="${FAKE_ANSWERS}"
+
+# c) check_placeholders : un <<...>> injecté -> refus
+assert_fail "check_placeholders refuse un placeholder non résolu" \
+  "placeholder non résolu" \
+  -i "${CONTAINER}" -e ansible_connection=local -e "satellite_org=<<X>>"
+
+# c-bis) check_placeholders couvre AUSSI les secrets du vault (satellite_admin_password)
+assert_fail "check_placeholders refuse un secret vault non résolu" \
+  "Secret « satellite_admin_password » contient un placeholder" \
+  -i "${CONTAINER}" -e ansible_connection=local -e "satellite_admin_password=<<X>>"
+
+# d) check_certificate : mauvais CN/SAN -> refus
+assert_fail "check_certificate refuse un cert au mauvais CN/SAN" \
+  "ne mentionne pas test-satellite.invalid" \
+  -i "${CONTAINER}" -e ansible_connection=local -e certs_src_dir="${CERTS_WRONG}"
+
+# Référence : en simulate, tout ce qui est couvrable passe
+assert_pass "preflight passe en simulate (happy path)" \
+  -i "${CONTAINER}" -e ansible_connection=local
+
+echo
+if [[ ${fails} -eq 0 ]]; then
+  echo "TOUS LES CAS OK"
+else
+  echo "${fails} cas en échec"
+fi
+exit $(( fails > 0 ))

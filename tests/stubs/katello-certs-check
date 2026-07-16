@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# STUB de test de katello-certs-check. Utilisé UNIQUEMENT quand simulate=true (le rôle
+# préfixe tests/stubs/ au PATH). Journalise ses arguments et renvoie un code de sortie
+# configurable, pour prouver que le rôle construit la bonne ligne ET qu'il s'arrête bien
+# quand la validation échoue.
+#
+# Code retour : contenu du fichier voisin .katello_rc s'il existe, sinon 0.
+# Le cas négatif du harnais écrit « 1 » dans ce fichier avant de lancer le rôle.
+here="$(cd "$(dirname "$0")" && pwd)"
+printf '%s katello-certs-check %s\n' "$(date -Is)" "$*" >> "${here}/katello-certs-check.log"
+
+rc=0
+[[ -f "${here}/.katello_rc" ]] && rc="$(cat "${here}/.katello_rc")"
+exit "${rc}"

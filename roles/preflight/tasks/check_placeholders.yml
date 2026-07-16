@@ -1,0 +1,45 @@
+---
+# GATE PLACEHOLDERS — le seul endroit où « aucun <<...>> ne subsiste » est vérifiable ET
+# pertinent : ici, à l'exécution, contre les variables RÉSOLUES (inventaire + vault),
+# juste avant de toucher la cible. Le dépôt committé contient LÉGITIMEMENT des <<...>> dans
+# ses templates ; il n'y a donc PAS de test statique séparé (il échouerait toujours sur le
+# repo nu, ou divergerait de ce contrôle). Actif même sous simulate (valeurs de test
+# concrètes, sans placeholder).
+
+- name: "Aucun placeholder <<...>> non résolu (variables non sensibles)"
+  ansible.builtin.assert:
+    that: "'<<' not in (item.value | string) and '>>' not in (item.value | string)"
+    fail_msg: >-
+      Variable « {{ item.key }} » = « {{ item.value }} » : placeholder non résolu.
+      Renseigne la vraie valeur dans inventory/group_vars/ avant de déployer.
+    success_msg: "{{ item.key }} résolu."
+    quiet: true
+  loop: "{{ _preflight_checked_vars | dict2items }}"
+  loop_control:
+    label: "{{ item.key }}"
+  vars:
+    _preflight_checked_vars:
+      satellite_fqdn: "{{ satellite_fqdn }}"
+      satellite_org: "{{ satellite_org }}"
+      expected_seed: "{{ expected_seed }}"
+      certs_src_dir: "{{ certs_src_dir }}"
+      ad_dc_ntp_servers: "{{ ad_dc_ntp_servers | join(',') }}"
+
+# Secrets du vault : mêmes placeholders possibles (<<CHANGE_ME>>, <<PROD_ACTIVATION_KEY>>).
+# On boucle sur les NOMS (pas un dict {clé: valeur}) et on lit la valeur via lookup('vars')
+# DANS l'assertion : ainsi la valeur n'apparaît ni dans l'item de boucle ni dans le fail_msg
+# — un secret réel ne fuite jamais dans les logs, seul son nom est affiché.
+- name: "Aucun placeholder non résolu dans les secrets (vault)"
+  ansible.builtin.assert:
+    that: "'<<' not in (lookup('vars', item) | string) and '>>' not in (lookup('vars', item) | string)"
+    fail_msg: >-
+      Secret « {{ item }} » contient un placeholder non résolu. Renseigne-le dans le vault
+      (inventory/group_vars/.../vault.yml) avant de déployer.
+    success_msg: "{{ item }} résolu."
+    quiet: true
+  loop:
+    - satellite_admin_password
+    - rhsm_org_id
+    - rhsm_activation_key
+  loop_control:
+    label: "{{ item }}"

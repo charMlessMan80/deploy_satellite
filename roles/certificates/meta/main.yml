@@ -1,0 +1,16 @@
+---
+galaxy_info:
+  role_name: certificates
+  namespace: satellite_deploy
+  author: satellite-deploy
+  description: >-
+    Pose les certificats PKI (déposés hors dépôt sur le seed) sur la cible et les valide
+    avec katello-certs-check (bloquant). Expose les chemins pour satellite_installer.
+    Ne revérifie PAS le CN/SAN : le rôle preflight le fait déjà.
+  license: MIT
+  min_ansible_version: "2.14"
+  platforms:
+    - name: EL
+      versions:
+        - "9"
+dependencies: []

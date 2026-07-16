@@ -1,0 +1,20 @@
+---
+# satellite-installer ne doit jamais avoir tourné : la présence du fichier de réponses
+# signifie une VM non vierge. On REFUSE plutôt que de « nettoyer » — un nettoyage raté
+# sur une base Pulp/PostgreSQL existante détruit du contenu. Contrôle actif même sous
+# simulate (le conteneur n'a pas ce fichier → passe).
+- name: "Recherche du fichier de réponses de l'installer"
+  ansible.builtin.stat:
+    path: "{{ installer_answers_file }}"
+  register: preflight_answers
+
+- name: "La cible doit être vierge de toute installation"
+  ansible.builtin.assert:
+    that: not preflight_answers.stat.exists
+    fail_msg: >-
+      {{ installer_answers_file }} existe : satellite-installer a déjà tourné sur cette
+      machine. Ce refus est VOULU — deploy_satellite.yml est greenfield/one-shot et n'est
+      PAS idempotent par conception. NE DÉSARME PAS ce contrôle : pour réinstaller,
+      reconstruis une VM neuve (Kickstart). Pour reconfigurer un Satellite déjà installé,
+      passe par satellite-installer directement (hors de ce dépôt). Voir README.
+    quiet: true

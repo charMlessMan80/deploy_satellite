@@ -1,0 +1,34 @@
+---
+# os_prep : préparation OS minimale d'un futur Satellite.
+#
+# NE TOUCHE PAS à SELinux ni à crypto-policies : le rôle preflight les EXIGE en bloquant.
+# Les « corriger » ici masquerait une VM altérée après Kickstart — on veut un échec, pas
+# une réparation silencieuse. Ne crée AUCUN système de fichiers (layout Kickstart).
+
+- name: "Paquets de base présents"
+  ansible.builtin.dnf:
+    name: "{{ os_prep_base_packages }}"
+    state: present
+  # Liste surchargeable (le conteneur de test peut la vider) : on saute proprement si vide.
+  when: os_prep_base_packages | length > 0
+
+- name: "Hostname conforme au FQDN de l'environnement"
+  ansible.builtin.hostname:
+    name: "{{ satellite_fqdn }}"
+  # Le hostname porte l'identité Satellite : il doit correspondre au CN/SAN du certificat
+  # et à l'enregistrement DNS vérifiés par preflight.
+
+- name: "Configuration chrony vers les contrôleurs de domaine AD"
+  ansible.builtin.template:
+    src: chrony.conf.j2
+    dest: /etc/chrony.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: "Redémarrer chronyd"
+
+- name: "Service chronyd activé et démarré"
+  ansible.builtin.service:
+    name: chronyd
+    state: started
+    enabled: true

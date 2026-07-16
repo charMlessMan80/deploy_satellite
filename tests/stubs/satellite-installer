@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# STUB de test de satellite-installer. Utilisé UNIQUEMENT sous simulate (PATH préfixé).
+# Journalise sa ligne COMPLÈTE — c'est l'objet du test le plus important du dépôt :
+# vérifier que la commande construite est exactement la bonne, pour prod ET qual.
+#
+# Ne crée PAS le fichier de réponses : l'idempotence est testée en le créant nous-mêmes
+# avant un second run. Code retour pilotable par .si_rc (défaut 0).
+here="$(cd "$(dirname "$0")" && pwd)"
+printf '%s satellite-installer %s\n' "$(date -Is)" "$*" >> "${here}/satellite-installer.log"
+
+# Faux rapport de dry-run, sans secret.
+[[ "$*" == *"--noop"* ]] && echo "[noop] simulation : aucune modification appliquée."
+
+rc=0
+[[ -f "${here}/.si_rc" ]] && rc="$(cat "${here}/.si_rc")"
+exit "${rc}"

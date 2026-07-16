@@ -1,0 +1,33 @@
+---
+# SELinux enforcing et crypto-policy DEFAULT sont des prérequis durs de Satellite. On
+# ÉCHOUE, on ne « corrige » pas silencieusement — modifier SELinux ou la crypto-policy
+# à l'insu de l'opérateur masquerait un environnement non conforme. Neutralisé sous
+# simulate : un conteneur n'expose pas SELinux comme une VM.
+- name: "SELinux doit être enforcing"
+  ansible.builtin.assert:
+    that:
+      - ansible_selinux.status | default('disabled') == 'enabled'
+      - ansible_selinux.mode | default('permissive') == 'enforcing'
+    fail_msg: >-
+      SELinux = {{ ansible_selinux.status | default('?') }}/{{ ansible_selinux.mode | default('?') }}.
+      Satellite exige enforcing. Corrige (setenforce 1 + /etc/selinux/config) puis reboot.
+      Ce dépôt ne modifie pas SELinux à ta place.
+    quiet: true
+  when: not (simulate | bool)
+
+- name: "Crypto-policy système"
+  ansible.builtin.command: update-crypto-policies --show
+  changed_when: false
+  check_mode: false   # lecture seule
+  register: preflight_crypto
+  failed_when: false
+  when: not (simulate | bool)
+
+- name: "La crypto-policy doit être DEFAULT"
+  ansible.builtin.assert:
+    that: (preflight_crypto.stdout | trim) == 'DEFAULT'
+    fail_msg: >-
+      Crypto-policy = « {{ preflight_crypto.stdout | default('?') | trim }} ». Satellite ne
+      supporte pas FUTURE. Repasse en DEFAULT : update-crypto-policies --set DEFAULT puis reboot.
+    quiet: true
+  when: not (simulate | bool)

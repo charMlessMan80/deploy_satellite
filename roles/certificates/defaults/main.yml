@@ -1,0 +1,8 @@
+---
+# Fichiers de certificats attendus dans certs_src_dir (sur le seed) et posés dans
+# certs_dest_dir (sur la cible). certs_src_dir / certs_dest_dir sont des vars communes
+# (inventory/group_vars/all), pas redéfinies ici pour éviter toute divergence.
+certificate_files:
+  - server.crt
+  - server.key
+  - ca-bundle.crt

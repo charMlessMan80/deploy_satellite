@@ -1,0 +1,61 @@
+---
+# Pose les certificats PKI déposés hors dépôt sur le seed, puis valide avec
+# katello-certs-check (BLOQUANT). NE revérifie PAS le CN/SAN : preflight le fait déjà —
+# dupliquer un contrôle le condamne à diverger. Expose ensuite les chemins pour
+# satellite_installer.
+
+# MOTIF « verrou de commodité de test » (cf. PATTERNS.md) : certs_owner/certs_group
+# existent pour que le harnais pose des fichiers sans root. Une var de commodité qui peut
+# dégrader la prod (clé privée non-root) doit être VERROUILLÉE hors du harnais — comme
+# simulate. Le défaut root ne suffit pas : un défaut n'est pas une garantie.
+- name: "Verrou : owner/group des certs non-root interdit hors du harnais"
+  ansible.builtin.assert:
+    that: >-
+      ((certs_owner | default('root')) == 'root'
+       and (certs_group | default('root')) == 'root')
+      or inventory_hostname in (groups['satellite_test'] | default([]))
+    fail_msg: >-
+      certs_owner/certs_group != root sur un hôte réel
+      ({{ certs_owner | default('root') }}/{{ certs_group | default('root') }}). Interdit :
+      une clé privée doit appartenir à root. Cette surcharge n'est tolérée que pour le
+      groupe satellite_test (harnais). Retire-la.
+    quiet: true
+
+- name: "Répertoire cible des certificats"
+  ansible.builtin.file:
+    path: "{{ certs_dest_dir }}"
+    state: directory
+    owner: "{{ certs_owner | default('root') }}"
+    group: "{{ certs_group | default('root') }}"
+    mode: "0700"
+
+- name: "Copie des certificats depuis le seed vers la cible (0600 root)"
+  ansible.builtin.copy:
+    src: "{{ certs_src_dir }}/{{ item }}"
+    dest: "{{ certs_dest_dir }}/{{ item }}"
+    owner: "{{ certs_owner | default('root') }}"
+    group: "{{ certs_group | default('root') }}"
+    mode: "0600"
+  loop: "{{ certificate_files }}"
+  loop_control:
+    label: "{{ item }}"
+
+# katello-certs-check est stubé sous simulate (PATH préfixé par stubs_dir). En réel,
+# environment vide → la vraie commande de la cible est utilisée.
+- name: "Validation des certificats par katello-certs-check (bloquant)"
+  ansible.builtin.command:
+    cmd: >-
+      katello-certs-check
+      -c {{ certs_dest_dir }}/server.crt
+      -k {{ certs_dest_dir }}/server.key
+      -b {{ certs_dest_dir }}/ca-bundle.crt
+  # À VÉRIFIER : l'option -t satellite est-elle requise en 6.19 ? Les flags -c/-k/-b sont
+  # documentés ; -t n'est pas ajouté tant que ce n'est pas confirmé (option inventée = pire).
+  environment: "{{ _certificates_env }}"
+  changed_when: false
+  # Pas de failed_when: le rc non nul de katello-certs-check DOIT arrêter le rôle.
+  register: certs_check_result
+
+# Les chemins exposés à satellite_installer sont des vars communes (inventory/group_vars/all :
+# satellite_server_cert/key/ca_bundle), pas un set_fact ici : une source unique plutôt que
+# deux définitions qui pourraient diverger.

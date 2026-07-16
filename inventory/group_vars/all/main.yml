@@ -1,0 +1,44 @@
+---
+# Variables communes aux deux environnements (prod et qual).
+#
+# simulate : commutateur du harnais de test hors-ligne. DÉFINI EXPLICITEMENT à false,
+# jamais laissé à un default(false) dans les tâches — on veut une valeur, pas une absence.
+# Seul le groupe satellite_test (harnais) le repasse à true. Le rôle preflight REFUSE
+# simulate=true sur tout inventaire réel : le mode dégradé est inaccessible depuis
+# prod/qual, quoi qu'on passe en -e.
+simulate: false
+
+# Connexion surchargeable dès maintenant : une Capsule en DMZ viendra peut-être plus
+# tard et on ne veut pas refactorer la connexion à ce moment-là. Vide par défaut =
+# SSH direct sur le même VLAN que le seed.
+ansible_ssh_common_args: ""
+
+# Sources NTP = contrôleurs de domaine AD (jamais un pool public : la dérive d'horloge
+# casse Kerberos et la validation SSL). Communes aux deux environnements (même AD).
+ad_dc_ntp_servers:
+  - "<<dc1.example.com>>"
+  - "<<dc2.example.com>>"
+
+# Certificats PKI. Source : déposés hors dépôt sur le seed en 0600 root (jamais dans Git).
+# Destination : recopiés sur la cible pour satellite-installer. Vars communes car partagées
+# par les rôles preflight (lecture CN/SAN) et certificates (pose + katello-certs-check).
+certs_src_dir: "/etc/ansible/certs/{{ env_name }}"
+certs_dest_dir: /root/certs
+
+# Org ID du compte Red Hat pour l'enregistrement RHSM. Commun aux deux environnements
+# (même compte). Depuis le vault : jamais en clair dans le dépôt.
+rhsm_org_id: "{{ vault_rhsm_org_id }}"
+
+# Patcher le système avant l'installation. TRUE par défaut : un Satellite ne s'installe
+# pas sur un RHEL non à jour. Mis à false UNIQUEMENT dans le harnais (conteneur sans
+# repos), et verrouillé hors satellite_test (cf. PATTERNS.md). N'est PAS simulate : le
+# levier est « pas de repos », pas « bac à sable ».
+# → Défaut défini en role default (roles/subscription/defaults) pour être disponible
+#   quel que soit l'inventaire ; ici, rien.
+
+# Mot de passe admin initial du Satellite (--foreman-initial-admin-password). Depuis le vault.
+satellite_admin_password: "{{ vault_satellite_admin_password }}"
+
+# Fichier de réponses créé par satellite-installer. Var commune : preflight l'utilise pour
+# refuser une cible non vierge, satellite_installer pour son idempotence (creates/garde).
+installer_answers_file: /etc/foreman-installer/scenarios.d/satellite-answers.yaml

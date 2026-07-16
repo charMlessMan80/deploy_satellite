@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# STUB de test de satellite-maintain. Utilisé UNIQUEMENT sous simulate (PATH préfixé).
+# Journalise ses arguments et renvoie un code de sortie pilotable, pour tester que les
+# contrôles de santé sont bien BLOQUANTS (un post-check qui passe alors que le Satellite est
+# cassé rendrait tout le dépôt inutile).
+#
+#   .smaint_health_rc   (défaut 0 ; le cas négatif y écrit 1 → arrêt)
+#   .smaint_service_rc  (défaut 0 ; idem)
+here="$(cd "$(dirname "$0")" && pwd)"
+printf '%s satellite-maintain %s\n' "$(date -Is)" "$*" >> "${here}/satellite-maintain.log"
+
+case "${1:-} ${2:-}" in
+  "health check")
+    rc=0; [[ -f "${here}/.smaint_health_rc" ]] && rc="$(cat "${here}/.smaint_health_rc")"
+    exit "${rc}"
+    ;;
+  "service status")
+    rc=0; [[ -f "${here}/.smaint_service_rc" ]] && rc="$(cat "${here}/.smaint_service_rc")"
+    exit "${rc}"
+    ;;
+  *)
+    exit 0
+    ;;
+esac

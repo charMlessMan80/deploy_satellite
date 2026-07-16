@@ -1,0 +1,6 @@
+---
+# Même motif que les autres rôles : sous simulate, PATH préfixé par stubs_dir pour capturer
+# les appels satellite-maintain. En réel, dictionnaire vide → binaire de la cible.
+_post_checks_env: >-
+  {{ {'PATH': stubs_dir ~ ':' ~ (ansible_env.PATH | default('/usr/bin:/usr/sbin:/bin:/sbin'))}
+     if (simulate | bool) else {} }}

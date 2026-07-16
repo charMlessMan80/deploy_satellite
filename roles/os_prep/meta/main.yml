@@ -1,0 +1,16 @@
+---
+galaxy_info:
+  role_name: os_prep
+  namespace: satellite_deploy
+  author: satellite-deploy
+  description: >-
+    Préparation OS minimale d'un futur Satellite : NTP (chrony vers DC AD), hostname/FQDN,
+    paquets de base. Ne touche NI à SELinux NI aux crypto-policies (exigés en bloquant par
+    le rôle preflight). Ne crée aucun système de fichiers (layout Kickstart).
+  license: MIT
+  min_ansible_version: "2.14"
+  platforms:
+    - name: EL
+      versions:
+        - "9"
+dependencies: []

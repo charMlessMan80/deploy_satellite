@@ -1,0 +1,25 @@
+---
+# Empêche de lancer un environnement depuis le mauvais seed (ex. prod depuis seed-qual).
+# On ne se fie PAS à une variable documentaire : on lit le hostname réel du nœud de
+# contrôle et on le compare à expected_seed. Neutralisé sous simulate (le contrôle
+# tournerait sur le poste de dev) — sûr grâce au garde-fou précédent.
+- name: "FQDN réel du nœud de contrôle"
+  ansible.builtin.command: hostname -f
+  delegate_to: localhost
+  become: false
+  changed_when: false
+  # check_mode: false — simple lecture, doit renseigner l'assertion même en --check.
+  check_mode: false
+  register: preflight_control_fqdn
+  when: not (simulate | bool)
+
+- name: "Le playbook doit tourner depuis le seed attendu"
+  ansible.builtin.assert:
+    that: (preflight_control_fqdn.stdout | trim) == expected_seed
+    fail_msg: >-
+      Exécution depuis « {{ preflight_control_fqdn.stdout | default('?') | trim }} »
+      alors que {{ env_name }} attend « {{ expected_seed }} ». Relance depuis le bon
+      seed ansible-core — ne contourne pas ce contrôle.
+    success_msg: "Seed correct : {{ expected_seed }}."
+    quiet: true
+  when: not (simulate | bool)

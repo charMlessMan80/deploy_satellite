@@ -1,0 +1,12 @@
+---
+# API interrogée en post-install. HTTPS avec le certificat custom (validate_certs vrai).
+post_checks_api_url: "https://{{ satellite_fqdn }}/api/status"
+
+# Ports que l'INSTALLATION doit ouvrir (les autres viendront avec la config fonctionnelle,
+# autre dépôt — on ne les teste pas ici).
+post_checks_ports_tcp:
+  - 443     # HTTPS — UI et API
+  - 8000    # HTTP — templates de provisioning / HTTPBoot
+  - 8883    # MQTT over TLS — remote execution en mode pull-mqtt
+post_checks_ports_udp:
+  - 69      # TFTP — amorçage PXE

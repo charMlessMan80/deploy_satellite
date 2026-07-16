@@ -1,0 +1,6 @@
+---
+# Même motif que certificates/subscription : sous simulate, PATH préfixé par stubs_dir pour
+# capturer la ligne satellite-installer. En réel, dictionnaire vide → binaire de la cible.
+_installer_env: >-
+  {{ {'PATH': stubs_dir ~ ':' ~ (ansible_env.PATH | default('/usr/bin:/usr/sbin:/bin:/sbin'))}
+     if (simulate | bool) else {} }}

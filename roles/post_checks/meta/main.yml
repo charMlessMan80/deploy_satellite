@@ -1,0 +1,16 @@
+---
+galaxy_info:
+  role_name: post_checks
+  namespace: satellite_deploy
+  author: satellite-deploy
+  description: >-
+    Vérifications post-installation, dernier rempart avant de déclarer l'installation
+    réussie. satellite-maintain health check + service status (bloquants), API /api/status
+    saine (pas seulement 200), ports d'écoute attendus. Volontairement sévère.
+  license: MIT
+  min_ansible_version: "2.14"
+  platforms:
+    - name: EL
+      versions:
+        - "9"
+dependencies: []

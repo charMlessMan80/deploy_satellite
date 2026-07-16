@@ -1,0 +1,21 @@
+---
+# Variables QUALIFICATION. Symétrique de satellite_prod. On déploie toujours la qualif
+# d'abord, la prod ensuite.
+env_name: qual
+
+# FQDN de l'environnement — CN distinct de la prod (PKI d'entreprise). Doit correspondre
+# à l'hôte de inventory/qual.yml et au CN/SAN du certificat.
+satellite_fqdn: "<<satellite-qual.example.com>>"
+
+# Seed ansible-core de qualification.
+expected_seed: "<<seed-qual.example.com>>"
+
+# Organisation Satellite de qualification.
+satellite_org: "<<QUAL_ORG>>"
+
+# Tailles minimales des montages dédiés (matrice d'architecture).
+pulp_min_size_gb: 200
+pgsql_min_size_gb: 50
+
+# Activation key RHSM propre à la qualification (manifest dédié). Depuis le vault per-env.
+rhsm_activation_key: "{{ vault_rhsm_activation_key }}"

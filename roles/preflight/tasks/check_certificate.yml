@@ -1,0 +1,35 @@
+---
+# CN/SAN == FQDN de l'environnement. Contrôle exécuté MÊME sous simulate : c'est l'un
+# des plus utiles (un cert de qualif posé sur la prod = panne silencieuse au premier
+# client), et le harnais génère un cert dont le CN vaut test-satellite.invalid pour
+# l'exercer réellement (cas positif ET négatif). Le certificat est lu sur le seed
+# (nœud de contrôle), là où il est déposé hors dépôt.
+- name: "Sujet et SAN du certificat serveur"
+  ansible.builtin.command: >-
+    openssl x509 -in {{ certs_src_dir }}/server.crt -noout -subject -ext subjectAltName
+  delegate_to: localhost
+  become: false
+  run_once: true
+  changed_when: false
+  check_mode: false   # lecture du certificat
+  register: preflight_cert
+  failed_when: false
+
+- name: "Le certificat doit être lisible"
+  ansible.builtin.assert:
+    that: preflight_cert.rc == 0
+    fail_msg: >-
+      Certificat introuvable ou illisible : {{ certs_src_dir }}/server.crt. Dépose
+      {server.crt, server.key, ca-bundle.crt} en 0600 root sur le seed avant l'installation.
+    quiet: true
+
+- name: "Le CN/SAN du certificat doit correspondre au FQDN"
+  ansible.builtin.assert:
+    that: satellite_fqdn in preflight_cert.stdout
+    fail_msg: >-
+      Le certificat de {{ certs_src_dir }} ne mentionne pas {{ satellite_fqdn }}
+      (lu : {{ preflight_cert.stdout | default('néant') }}). Certificat du mauvais
+      environnement — un cert de qualif sur la prod casse le premier client. Regénère
+      le certificat avec le bon CN/SAN.
+    success_msg: "Certificat cohérent avec {{ satellite_fqdn }}."
+    quiet: true

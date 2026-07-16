@@ -1,0 +1,14 @@
+---
+# Collections requises par le déploiement.
+# Volontairement minimal : ce dépôt INSTALLE le Satellite, il ne le configure pas.
+# L'API Foreman n'existe pas encore pendant l'installation, donc PAS de redhat.satellite ;
+# les post-checks tapent /api/status via ansible.builtin.uri.
+collections:
+  - name: ansible.posix        # selinux, mount facts, sysctl
+  - name: community.general    # utilitaires divers (chrony, etc.)
+
+  # --- Dépendance de TEST uniquement ---------------------------------------
+  # Sert au harnais hors-ligne pour piloter le conteneur UBI 9 depuis le poste de
+  # dev (cf. tests/inventory/container.yml, ansible_connection: containers.podman.podman).
+  # N'est JAMAIS utilisée en prod/qual : le déploiement réel se fait en SSH direct.
+  - name: containers.podman

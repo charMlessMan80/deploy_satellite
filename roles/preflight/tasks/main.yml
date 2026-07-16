@@ -1,0 +1,36 @@
+---
+# Orchestrateur du pré-vol. Ordre volontaire : le garde-fou simulate passe EN PREMIER,
+# car tout le reste s'appuie sur la garantie qu'il apporte (simulate ne peut être vrai
+# que dans le harnais). import_tasks (statique) préserve cet ordre.
+#
+# Tous les contrôles sont bloquants sauf le débit disque (avertissement).
+
+- name: "Garde-fou : invocation depuis la racine du dépôt"
+  ansible.builtin.import_tasks: check_cwd.yml
+
+- name: "Garde-fou : simulate interdit hors du harnais"
+  ansible.builtin.import_tasks: guard_simulate.yml
+
+- name: "Exécution depuis le bon seed"
+  ansible.builtin.import_tasks: check_seed.yml
+
+- name: "FQDN résolvable en direct et en inverse (PTR)"
+  ansible.builtin.import_tasks: check_dns.yml
+
+- name: "CN/SAN du certificat == FQDN de l'environnement"
+  ansible.builtin.import_tasks: check_certificate.yml
+
+- name: "Cible vierge : satellite-installer jamais exécuté"
+  ansible.builtin.import_tasks: check_pristine.yml
+
+- name: "Montages dédiés XFS présents, dimensionnés, distincts de /"
+  ansible.builtin.import_tasks: check_mounts.yml
+
+- name: "SELinux enforcing et crypto-policy DEFAULT"
+  ansible.builtin.import_tasks: check_selinux_crypto.yml
+
+- name: "Aucun placeholder <<...>> non résolu"
+  ansible.builtin.import_tasks: check_placeholders.yml
+
+- name: "Débit disque sur /var/lib/pulp (avertissement)"
+  ansible.builtin.import_tasks: check_disk_throughput.yml

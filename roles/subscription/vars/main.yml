@@ -1,0 +1,7 @@
+---
+# Même motif que certificates : sous simulate, on préfixe le PATH par stubs_dir pour que le
+# faux subscription-manager soit trouvé. En réel, dictionnaire vide → vraie commande.
+# Jinja n'évalue que la branche retenue : stubs_dir n'est lu que sous simulate.
+_subscription_env: >-
+  {{ {'PATH': stubs_dir ~ ':' ~ (ansible_env.PATH | default('/usr/bin:/usr/sbin:/bin:/sbin'))}
+     if (simulate | bool) else {} }}

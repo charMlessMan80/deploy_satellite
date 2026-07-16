@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# STUB de test de subscription-manager. Utilisé UNIQUEMENT sous simulate (PATH préfixé).
+# Journalise chaque invocation avec ses arguments, pour prouver que le rôle construit la
+# bonne ligne — en particulier les 4 identifiants de repos EXACTS, l'endroit où l'on peut
+# se tromper de nom.
+#
+# Codes de sortie pilotables par des fichiers de contrôle voisins :
+#   .sm_identity_rc  (défaut 1 = non enregistré → le rôle enregistre)
+#   .sm_status_rc    (défaut 0 = Current ; le cas négatif y écrit 1 → arrêt du rôle)
+#   .sm_enabled      (contenu = repos déjà activés, défaut vide → le rôle les active)
+here="$(cd "$(dirname "$0")" && pwd)"
+printf '%s subscription-manager %s\n' "$(date -Is)" "$*" >> "${here}/subscription-manager.log"
+
+case "${1:-}" in
+  identity)
+    rc=1; [[ -f "${here}/.sm_identity_rc" ]] && rc="$(cat "${here}/.sm_identity_rc")"
+    exit "${rc}"
+    ;;
+  status)
+    rc=0; [[ -f "${here}/.sm_status_rc" ]] && rc="$(cat "${here}/.sm_status_rc")"
+    [[ "${rc}" -eq 0 ]] && echo "Overall Status: Current" || echo "Overall Status: Invalid"
+    exit "${rc}"
+    ;;
+  repos)
+    [[ "$*" == *"--list-enabled"* && -f "${here}/.sm_enabled" ]] && cat "${here}/.sm_enabled"
+    exit 0
+    ;;
+  *)
+    exit 0
+    ;;
+esac

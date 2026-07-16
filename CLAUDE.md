@@ -1,0 +1,192 @@
+# CLAUDE.md — satellite-deploy
+
+Règles de ce dépôt. Elles priment sur toute suggestion contraire, y compris les tiennes.
+Si une règle te semble mauvaise, dis-le et attends ma réponse — ne la contourne pas.
+
+---
+
+## Ce que fait ce dépôt
+
+Déploie **deux serveurs Red Hat Satellite 6.19** (production + qualification) depuis des **nœuds
+seed ansible-core**, un par environnement. Périmètre : installer le système, poser le paquet
+`satellite`, exécuter `satellite-installer`, vérifier.
+
+## Ce qu'il ne fait pas
+
+- La **configuration fonctionnelle** du Satellite (organisations, repos, content views, activation
+  keys, host groups, LDAPS) → autre dépôt.
+- La **création des VM Hyper-V** et le layout LVM/XFS → autre dépôt (Kickstart).
+- Les **policies DHCP Microsoft** → autre dépôt.
+- **Puppet / OpenVox** → abandonné, AAP fait la configuration.
+- Toute **Capsule** → aucune n'est prévue (mono-site).
+
+Si une demande sort de ce périmètre, dis-le au lieu de l'implémenter.
+
+---
+
+## Contexte d'exécution
+
+Je développe **hors de l'infrastructure cible**. Aucun accès au cluster Hyper-V, à l'Active
+Directory, au CDN Red Hat ni aux futurs Satellite. Tout doit être vérifiable en local, sans machine
+cible, via le harnais de `tests/`.
+
+Conséquence : mon vrai risque n'est pas la syntaxe Ansible, c'est de **construire une mauvaise ligne
+`satellite-installer`** et de ne le découvrir qu'en production. Le harnais de stubs est la partie la
+plus importante du dépôt, pas un bonus.
+
+---
+
+## Architecture (contraintes fixées, ne pas rediscuter)
+
+| | |
+|---|---|
+| OS | RHEL 9, dernière mineure |
+| DNS | Active Directory — Satellite en `unmanaged` |
+| DHCP | Microsoft — Satellite en `unmanaged` |
+| PXE | Satellite fait TFTP + HTTPBoot + Discovery + BMC |
+| Config management | AAP — pas de Puppet |
+| `--tuning` | `default` dans les deux environnements |
+
+`--tuning default` est un choix délibéré : les profils supérieurs ne servent qu'au-delà de 5000
+hôtes. Sur-allouer les workers Puma/Dynflow dégrade les performances. Ne propose pas `medium`.
+
+**Options de l'installer imposées** — toute modification doit être validée par moi :
+```
+--foreman-proxy-dns false          --foreman-proxy-dhcp false
+--foreman-proxy-tftp true          --foreman-proxy-httpboot true
+--foreman-proxy-puppet false       --foreman-proxy-puppetca false
+--foreman-proxy-plugin-remote-execution-script-mode pull-mqtt
+--enable-foreman-plugin-discovery  --foreman-proxy-bmc true
+--tuning default
+```
+
+---
+
+## Règles non négociables
+
+### Sécurité des opérations
+
+1. **Aucun rôle de ce dépôt ne crée de système de fichiers.** Pas de `mkfs`, pas de `lvcreate`, pas
+   de `parted`. Le layout vient du Kickstart. Un rôle capable de formater `/var/lib/pulp` peut
+   détruire 500 Go de contenu sur un re-run mal ciblé. On **vérifie**, on ne crée pas.
+   *(Exception : `roles/storage/`, non appelé par défaut, pour un environnement de dev jetable.)*
+
+2. **`satellite-installer` ne s'exécute jamais sans un `--noop` préalable**, dont le résultat est
+   affiché.
+
+3. **Deux fichiers d'inventaire séparés** : `inventory/prod.yml`, `inventory/qual.yml`. Jamais un
+   fichier unique à deux groupes — un `--limit` oublié toucherait la production.
+
+4. **`preflight` est un rôle appelé en `pre_tasks`**, pas seulement un playbook standalone. Un
+   garde-fou qu'on peut oublier de lancer n'est pas un garde-fou.
+
+5. **Jamais de modification manuelle d'un fichier géré par `satellite-installer`.** Toute option
+   passe par la ligne de commande ou `custom-hiera.yaml`.
+
+### Secrets
+
+6. **Aucun secret dans le dépôt.** Pas de mot de passe, pas de clé privée, pas de valeur
+   d'infrastructure réelle. Fournis `vault.yml.example`, jamais `vault.yml`.
+
+7. **Les certificats PKI sont déposés hors dépôt**, sur le seed, en `0600` root :
+   `<</etc/ansible/certs/{{ env_name }}/>>{server.crt, server.key, ca-bundle.crt}`.
+   Une clé privée dans Git, même chiffrée, voyage partout où le dépôt va. **Le vault ne contient que
+   des mots de passe.**
+
+8. **Toute valeur propre à un site est un placeholder `<<...>>`.** `tests/test_placeholders.sh`
+   échoue s'il en reste un au moment du déploiement — c'est voulu.
+
+### Prérequis Satellite
+
+9. **SELinux `enforcing`** et **`crypto-policies` = `DEFAULT`** sont des contrôles **bloquants**.
+   Satellite ne s'installe pas autrement, et la politique `FUTURE` n'est pas supportée. Le playbook
+   **échoue** ; il ne « corrige » pas silencieusement.
+
+10. **XFS obligatoire** sur `/var/lib/pulp` — ext4 sature les inodes à cause des liens symboliques
+    de Pulp. Contrôle bloquant.
+
+11. **Aucun agent de sécurité tiers ni durcissement non-Red Hat avant l'installation.** Le rôle
+    `hardening` existe mais n'est **pas appelé par défaut** : il tourne après validation et
+    sauvegarde.
+
+12. **Certificats custom dès le premier run**, validés par `katello-certs-check`. Les remplacer
+    après coup impose de régénérer les certificats de tous les clients.
+
+---
+
+## Contrôles obligatoires du rôle `preflight`
+
+Tous **bloquants**, sauf mention contraire :
+
+- FQDN résolvable **en direct et en inverse** (le PTR, pas seulement le A record)
+- Le playbook tourne **depuis le seed de l'environnement ciblé** : compare le hostname réel du nœud
+  de contrôle (`hostname -f` délégué à `localhost`) à `expected_seed` défini en `group_vars`. Une
+  variable `seed_node` documentaire ne suffit pas — elle n'empêche pas de lancer la prod depuis le
+  seed de qualif, qui est exactement l'accident à rendre impossible.
+- **CN/SAN du certificat == FQDN de l'environnement.** Un certificat de qualif posé sur la prod est
+  une erreur silencieuse jusqu'au premier client qui refuse la connexion.
+- `satellite-installer` **jamais exécuté** : absence de
+  `/etc/foreman-installer/scenarios.d/satellite-answers.yaml`. S'il existe, la VM n'est pas vierge —
+  refuse de continuer plutôt que de tenter un nettoyage.
+- Montages `/var/lib/pulp` et `/var/lib/pgsql` : présents, `fstype == xfs`, taille ≥ minimum,
+  périphérique distinct de `/`
+- SELinux enforcing, crypto-policy DEFAULT
+- Aucun placeholder `<<...>>` non résolu
+- Débit disque sur `/var/lib/pulp` ≥ 80 Mo/s → **avertissement**, pas blocage
+
+---
+
+## Harnais de test (`tests/`)
+
+Le dépôt doit être validable sans machine cible.
+
+- **Gates statiques** : `yamllint` + `ansible-lint` + `--syntax-check`, enchaînés par `./lint.sh`.
+- **Conteneur UBI 9** (`Containerfile`) comme cible simulée, avec `tests/inventory/container.yml`.
+- **Stubs** (`tests/stubs/`) : faux `satellite-installer`, `satellite-maintain`,
+  `subscription-manager`, `katello-certs-check` qui **journalisent leurs arguments** et renvoient un
+  code de sortie configurable. Activés par `simulate: true` + `PATH` préfixé.
+- **`test_installer_args.sh`** : assertions sur la ligne `satellite-installer` générée, **pour les
+  deux environnements**. C'est le test qui compte le plus.
+- **`test_placeholders.sh`**, **`test_no_secrets.sh`**.
+
+Si `--check` est structurellement impossible sur une tâche, `check_mode: false` **avec un
+commentaire justifiant ce cas précis**. Pas de `check_mode` posé au hasard pour faire taire une
+erreur.
+
+---
+
+## Comment tu travailles
+
+- **Ne devine jamais un nom de module, d'option ou de collection.** Les options de
+  `satellite-installer` et les collections Ansible changent d'une version mineure à l'autre. Si tu
+  n'es pas certain, écris `# À VÉRIFIER : <ce dont tu doutes>` et continue. **Une option inventée qui
+  a l'air correcte est pire qu'un TODO honnête.**
+
+- **Une chose à la fois.** Ne génère pas 40 fichiers d'un coup. Un rôle, je relis, on continue.
+
+- **Pose des questions plutôt que de combler un blanc.** Si ce document ne tranche pas un choix,
+  demande. Ne produis pas une hypothèse silencieuse cohérente avec elle-même.
+
+- **Applique mes arbitrages tels quels.** Si tu penses qu'un est mauvais, argumente — mais ne le
+  réécris pas discrètement dans le livrable suivant.
+
+- **Commente le pourquoi, pas le quoi.** `# XFS obligatoire : ext4 sature les inodes` est utile.
+  `# Installe le paquet` ne l'est pas.
+
+- **Idempotence.** Un second run ne rapporte aucun `changed`. C'est un critère d'acceptation, pas un
+  objectif.
+
+---
+
+## Définition du terminé
+
+- [ ] `./lint.sh` passe
+- [ ] **Idempotence par rôle** : `os_prep`, `certificates`, `subscription` ne rapportent aucun
+      `changed` à re-application isolée sur le conteneur
+- [ ] **`deploy_satellite.yml` complet : NON idempotent par conception** — un second run échoue
+      proprement à `preflight/check_pristine`, avec un `fail_msg` qui explique que c'est voulu et
+      pointe vers le rebuild (VM neuve), pas vers le désarmement du contrôle
+- [ ] `test_installer_args.sh` confirme la ligne attendue pour prod **et** qual
+- [ ] `preflight` échoue proprement sur chacun de ses contrôles bloquants (testé)
+- [ ] Aucun secret ni valeur d'infra réelle dans le dépôt
+- [ ] README : déployer la qualif d'abord, la prod ensuite ; greenfield one-shot documenté

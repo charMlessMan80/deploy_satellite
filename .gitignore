@@ -1,0 +1,14 @@
+# Secrets — le vault n'est jamais commis, seul vault.yml.example l'est (commun + per-env)
+inventory/group_vars/*/vault.yml
+
+# Artefacts Ansible
+*.retry
+collections/
+
+# Sorties des stubs de test (journaux d'arguments) et fichiers de contrôle du code retour
+tests/stubs/*.log
+tests/stubs/.[a-z]*
+
+# Certificats de test générés — jamais commis : un cert jetable dans Git ressemble à un
+# vrai et finit copié ailleurs « parce qu'il était là ». Regénérés par `make test-certs`.
+tests/certs/

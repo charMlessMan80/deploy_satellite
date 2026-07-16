@@ -1,0 +1,71 @@
+---
+# Dernier rempart avant de déclarer l'installation réussie. Volontairement SÉVÈRE : un faux
+# succès ici ne se voit qu'en production, des semaines plus tard. On ne se contente pas de
+# « ça répond » — santé, services, API SAINE, ports en écoute.
+#
+# satellite-maintain est stubé sous simulate (PATH préfixé) et donc testable hors ligne.
+# L'API et les ports exigent un Satellite réel → sautés sous simulate (vérifications
+# impossibles en conteneur, pas des mutations), inscrits « non couverts » au tableau.
+
+- name: "Santé globale (satellite-maintain health check, BLOQUANT)"
+  ansible.builtin.command: satellite-maintain health check
+  environment: "{{ _post_checks_env }}"
+  changed_when: false
+  register: sm_health
+  # Pas de failed_when : un rc non nul DOIT arrêter — on ne déclare pas l'install réussie.
+
+- name: "État des services (satellite-maintain service status, BLOQUANT)"
+  ansible.builtin.command: satellite-maintain service status
+  environment: "{{ _post_checks_env }}"
+  changed_when: false
+  register: sm_services
+
+- name: "L'API Satellite répond (/api/status)"
+  ansible.builtin.uri:
+    url: "{{ post_checks_api_url }}"
+    method: GET
+    return_content: true
+    status_code: 200
+    validate_certs: true
+  register: api_status
+  when: not (simulate | bool)
+
+- name: "L'API rapporte un statut sain (pas seulement un 200)"
+  ansible.builtin.assert:
+    that:
+      - api_status.status == 200
+      - (api_status.json.result | default('')) == 'ok'
+    fail_msg: >-
+      /api/status a répondu {{ api_status.status | default('?') }} mais le résultat n'est pas
+      « ok » ({{ api_status.json | default('néant') }}). Le Satellite répond sans être sain :
+      on NE déclare PAS l'installation réussie.
+    quiet: true
+  # À VÉRIFIER : champ exact renvoyé par /api/status en 6.19 (result/status/version…).
+  when: not (simulate | bool)
+
+- name: "Ports TCP attendus en écoute"
+  ansible.builtin.wait_for:
+    port: "{{ item }}"
+    host: 127.0.0.1
+    timeout: 15
+    state: started
+  loop: "{{ post_checks_ports_tcp }}"
+  loop_control:
+    label: "tcp/{{ item }}"
+  when: not (simulate | bool)
+
+- name: "Sockets UDP en écoute"
+  ansible.builtin.command: ss -H -lun
+  changed_when: false
+  register: post_checks_udp
+  when: not (simulate | bool)
+
+- name: "Ports UDP attendus en écoute (TFTP)"
+  ansible.builtin.assert:
+    that: "post_checks_udp.stdout is search(':' ~ item ~ '($|[^0-9])')"
+    fail_msg: "Port UDP {{ item }} non en écoute — TFTP requis pour l'amorçage PXE."
+    quiet: true
+  loop: "{{ post_checks_ports_udp }}"
+  loop_control:
+    label: "udp/{{ item }}"
+  when: not (simulate | bool)

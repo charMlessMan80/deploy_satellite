@@ -1,0 +1,11 @@
+---
+# Rôle MARQUEUR de test — n'existe que pour prouver le blocage pre_tasks → roles.
+# Il pose une sentinelle inoffensive. S'il tourne alors que preflight a échoué, c'est que
+# le garde-fou pre_tasks ne bloque pas les roles: — exactement le bug qu'on veut exclure.
+- name: "Marqueur : un rôle de la section roles: a tourné"
+  ansible.builtin.copy:
+    dest: /tmp/deploy_marker_ran
+    content: "ran\n"
+    mode: "0644"
+  delegate_to: localhost
+  become: false

@@ -1,0 +1,142 @@
+# Première mise en service — check-list manuelle
+
+Ce dépôt est validé **hors ligne** par `make lint` + `make test`. Mais tout ce que le harnais
+ne peut prouver qu'en `simulate` (stubs, pas de vraie VM) doit être **confirmé à la main sur
+la première VM**. Cette liste rassemble ces angles morts, **dans l'ordre où on les rencontre**.
+
+Règles qui ne changent pas :
+- On lance **depuis la racine du dépôt**, via `./run.sh` (cf. README).
+- On déploie **la qualification d'abord, la production ensuite**. On ne touche la prod qu'une
+  fois la qualif validée de bout en bout.
+- L'inventaire est **toujours explicite** (`-i inventory/qual.yml` ou `inventory/prod.yml`).
+
+> Convention : ⚠️ = point critique, 🔎 = preuve à produire, 🧩 = `# À VÉRIFIER` du code à
+> confirmer contre la vraie version 6.19 **avant la prod**.
+
+---
+
+## 0. Sur le seed, AVANT de lancer Ansible
+
+Rien de tout ceci n'est testable hors ligne — le pré-vol le vérifiera, mais autant l'avoir
+préparé.
+
+1. **Certificats PKI déposés hors dépôt**, en `0600` root :
+   `/etc/ansible/certs/<env>/{server.crt,server.key,ca-bundle.crt}`.
+   🔎 `openssl x509 -in .../server.crt -noout -subject -ext subjectAltName` → CN/SAN == FQDN
+   de l'environnement.
+2. **Vault rempli et chiffré** : `inventory/group_vars/all/vault.yml` +
+   `inventory/group_vars/satellite_{prod,qual}/vault.yml` (copiés des `.example`, complétés,
+   `ansible-vault encrypt`). Aucun `<<...>>` restant.
+   🔎 `ansible-vault view ...` → valeurs réelles, pas de placeholder.
+3. **`group_vars` remplis** : FQDN, org, seed attendu, tailles, DC NTP — plus aucun `<<...>>`.
+4. **DNS dans l'AD** : enregistrement A **et** PTR pour le FQDN.
+   🔎 `getent ahostsv4 <fqdn>` puis `getent hosts <ip>` → le PTR renvoie le FQDN.
+5. **Layout disque** (posé par le Kickstart, autre dépôt) : `/var/lib/pulp` et
+   `/var/lib/pgsql` montés, **XFS**, aux tailles de la matrice, sur périphérique distinct de `/`.
+6. **SELinux `enforcing`**, **crypto-policy `DEFAULT`**.
+7. Le playbook tourne **depuis le bon seed** (`hostname -f` == `expected_seed`).
+
+---
+
+## 1. Pré-vol — bloquant, aucune modification
+
+```bash
+./run.sh playbooks/preflight.yml -i inventory/qual.yml
+```
+
+C'est la **première fois** que ces contrôles s'exécutent pour de vrai (en `simulate` ils
+étaient sautés) : seed, DNS A+PTR, montages XFS, SELinux, crypto-policy, débit disque.
+
+🔎 `PLAY RECAP` → `failed=0`. Si un contrôle échoue, **corriger avant de déployer** — le
+pré-vol ne modifie rien, un échec ici ne coûte qu'un re-run.
+- Le **débit disque `/var/lib/pulp`** n'est qu'un avertissement (< 80 Mo/s). À noter si présent :
+  les publications de content views seront lentes.
+
+---
+
+## 2. Déploiement
+
+```bash
+./run.sh playbooks/deploy_satellite.yml -i inventory/qual.yml
+```
+
+Le pré-vol rejoue d'abord (en `pre_tasks`) : s'il échoue, **aucun rôle ne tourne**. Puis, dans
+l'ordre, les étapes ci-dessous — chacune **non couverte hors ligne**.
+
+### 2a. `os_prep` — exige systemd (jamais testé hors ligne)
+
+- Paquets de base installés. 🔎 `rpm -q chrony sos hyperv-daemons`.
+- Hostname == FQDN. 🔎 `hostname -f`.
+- ⚠️ **`chronyd` actif ET synchronisé vers les DC AD.** 🔎 `systemctl is-active chronyd` +
+  `chronyc sources` → source AD, offset faible. Une horloge fausse casse Kerberos et la
+  validation SSL — deux dépendances dures de Satellite.
+
+### 2b. `certificates`
+
+- Certs posés `/root/certs` en `0600`, puis **`katello-certs-check` réel** (plus le stub).
+  🔎 la tâche passe. 🧩 confirmer si `-t satellite` est requis en 6.19.
+
+### 2c. `subscription` — exige le réseau CDN (jamais testé réel)
+
+- Enregistrement CDN. 🔎 `subscription-manager identity` → org attendu.
+- 🧩 **Les 4 repos exacts** activés — les noms changent selon la version :
+  🔎 `subscription-manager repos --list-enabled` doit lister exactement
+  `rhel-9-for-x86_64-baseos-rpms`, `...-appstream-rpms`, `satellite-6.19-for-rhel-9-x86_64-rpms`,
+  `satellite-maintenance-6.19-for-rhel-9-x86_64-rpms`. **Si un nom diffère, corriger
+  `roles/subscription/defaults/main.yml` avant la prod.**
+- `dnf update` complet appliqué. 🔎 `dnf history`. 🧩 `needs-restarting` présent (dnf-utils) ;
+  reboot si le noyau a changé.
+
+### 2d. `satellite_installer` — ⚠️ POINT DE NON-RETOUR
+
+- Le **`--noop` s'affiche AVANT le run réel** : **lire le plan** avant de laisser continuer.
+- `satellite-installer` réel s'exécute (le paquet `satellite` n'existe pas en conteneur, d'où
+  l'absence de test hors ligne).
+- 🧩 Confirmer les noms d'options du code contre la vraie 6.19 **avant la prod** :
+  `--scenario satellite`, `--certs-server-cert/-key/-ca-cert`,
+  `--foreman-proxy-plugin-remote-execution-script-mode pull-mqtt`.
+- ⚠️ **À partir d'ici, la VM n'est plus vierge** :
+  `/etc/foreman-installer/scenarios.d/satellite-answers.yaml` existe. Un nouveau
+  `deploy_satellite.yml` **échouera volontairement à `preflight/check_pristine`**.
+  **Un échec après cette étape impose un REBUILD (VM neuve, Kickstart), pas un re-run.**
+  Ne jamais désarmer `check_pristine` pour « repasser ».
+
+### 2e. `post_checks` — dernier rempart (réel)
+
+- 🔎 `satellite-maintain health check` → rc 0. `satellite-maintain service status` → rc 0.
+- 🔎 `/api/status` → 200 **et** statut sain. 🧩 confirmer le champ exact renvoyé en 6.19
+  (`result == ok` ?) et ajuster l'assertion si besoin.
+- 🔎 Ports en écoute : `ss -tlnp` → 443, 8000, 8883 ; `ss -ulnp` → 69 (TFTP).
+
+---
+
+## 3. Production — seulement après qualif validée
+
+Rejouer **0 → 2** avec `-i inventory/prod.yml`. Les `# À VÉRIFIER` (🧩) doivent avoir été
+**tranchés en qualif** : on ne découvre pas un mauvais nom d'option de l'installer sur la prod.
+
+---
+
+## Récapitulatif : le point de non-retour
+
+| Étape | Un échec coûte |
+|---|---|
+| 0 → pré-vol → `os_prep`, `certificates`, `subscription` | un **re-run** (après correction) |
+| **`satellite_installer` (run réel)** | à partir d'ici, un **rebuild** (VM neuve) — `pristine` bloque tout re-run |
+
+Échouer **tôt** (cert invalide, mauvais repo, DNS manquant) coûte un re-run. Échouer **tard**
+(après l'installer) coûte une VM. C'est pourquoi `certificates` passe avant `subscription`, et
+pourquoi tout est vérifié avant que l'installer ne touche la base.
+
+---
+
+## Les `# À VÉRIFIER` à confirmer sur la première VM
+
+Rassemblés ici pour ne pas les rater — tous à trancher **en qualif**, avant la prod :
+
+- **Repos RHSM** (4 noms exacts) — `roles/subscription/defaults/main.yml`.
+- **Options `satellite-installer`** : scénario, `--certs-server-*`, mode remote-execution —
+  `roles/satellite_installer/defaults/main.yml`.
+- **`katello-certs-check`** : option `-t satellite` requise ? — `roles/certificates/tasks/main.yml`.
+- **`/api/status`** : champ exact du statut sain — `roles/post_checks/tasks/main.yml`.
+- **`needs-restarting`** présent (dnf-utils) — sinon l'ajouter aux paquets de base d'`os_prep`.

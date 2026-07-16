@@ -1,0 +1,40 @@
+---
+# Cœur du déploiement. La ligne satellite-installer est construite UNE SEULE FOIS
+# (_installer_cmd, à partir de satellite_installer_args) et sert au dry-run comme au run
+# réel : impossible de tester une commande et d'en exécuter une autre. --noop est
+# systématique, son résultat affiché, et il n'existe aucune option pour le sauter.
+# satellite-installer est stubé sous simulate (PATH préfixé).
+
+- name: "Installer déjà exécuté ? (garde d'idempotence)"
+  ansible.builtin.stat:
+    path: "{{ installer_answers_file }}"
+  register: _installer_answers
+
+- name: "Ligne satellite-installer (source unique noop + run)"
+  ansible.builtin.set_fact:
+    _installer_cmd: "satellite-installer {{ satellite_installer_args | join(' ') }}"
+
+- name: "Dry-run satellite-installer (--noop, systématique)"
+  ansible.builtin.command:
+    cmd: "{{ _installer_cmd }} --noop"
+  environment: "{{ _installer_env }}"
+  register: installer_noop
+  changed_when: false
+  # no_log : la ligne contient --foreman-initial-admin-password. Le stub/les vraies sorties
+  # de --noop masquent les mots de passe ; on masque en plus l'invocation côté Ansible.
+  no_log: true
+  when: not _installer_answers.stat.exists
+
+- name: "Résultat du dry-run satellite-installer"
+  ansible.builtin.debug:
+    var: installer_noop.stdout_lines
+  when: not _installer_answers.stat.exists
+
+- name: "Exécution satellite-installer"
+  ansible.builtin.command:
+    cmd: "{{ _installer_cmd }}"
+    creates: "{{ installer_answers_file }}"
+  environment: "{{ _installer_env }}"
+  register: installer_run
+  no_log: true
+  when: not _installer_answers.stat.exists

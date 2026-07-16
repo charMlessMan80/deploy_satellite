@@ -1,0 +1,150 @@
+# Harnais de test — satellite-deploy
+
+Tout est validable **sans machine cible**. Ce dossier contient les stubs, les inventaires
+de test et les scripts d'assertion.
+
+## Lancer
+
+```bash
+make lint                  # yamllint + ansible-lint + syntax-check
+make test-certs            # génère les certs jetables (prérequis, non commis)
+make test-vars             # symétrie des variables (all + env ⊆ double de test)
+make test-preflight        # cas négatifs + happy path du rôle preflight
+make test-certificates     # cas positif + négatif du rôle certificates
+make test-blocking         # preuve que preflight en pre_tasks bloque les rôles
+make test                  # enchaîne tout ce qui est testable hors ligne
+```
+
+Exécuter les playbooks passe par `./run.sh` (fait `cd` à la racine avant Ansible) :
+`./run.sh playbooks/preflight.yml -i inventory/qual.yml`. Voir `make preflight-qual|prod`.
+
+## Ce que le harnais teste — et ce qu'il ne teste PAS
+
+Sous `simulate`, seuls les contrôles ne dépendant ni d'une VM ni de l'AD s'exécutent.
+Les autres sont **sautés**, pas testés : le harnais prouve alors seulement qu'ils sont
+sautés. Le tableau dit explicitement ce qui est couvert.
+
+### Rôle `preflight`
+
+| Contrôle | Testé positif | Testé négatif | Non couvert — pourquoi |
+|---|:---:|:---:|---|
+| `check_cwd` (racine)    | oui (happy path) | non¹ | ¹ Le mauvais CWD casse avant le rôle (« rôle introuvable ») ; l'assertion couvre les cas où le rôle est trouvé mais le CWD faux. |
+| `guard_simulate`        | oui (happy path) | oui (`simulate=true` sur `prod.yml`) | — |
+| `check_seed`            | non | non | Sauté sous `simulate`. Dépend du `hostname -f` réel du seed, non représentable hors infra. |
+| `check_dns` (A + PTR)   | non | non | Sauté sous `simulate`. Nécessite le DNS de l'AD, absent du poste de dev. |
+| `check_certificate`     | oui | oui (mauvais CN/SAN) | — |
+| `check_pristine`        | oui (absence) | oui (faux `satellite-answers.yaml`) | — |
+| `check_mounts`          | non | non | Sauté sous `simulate`. XFS/LVM dédiés non représentables dans un conteneur UBI. |
+| `check_selinux_crypto`  | non | non | Sauté sous `simulate`. SELinux non exposé dans un conteneur comme sur une VM. |
+| `check_placeholders` (vars + secrets vault) | oui | oui (`<<...>>` sur une var ET sur un secret vault) | — |
+| `check_disk_throughput` | non | n/a | Avertissement, jamais bloquant. Sauté sous `simulate`. |
+
+### Rôle `certificates`
+
+| Tâche | Testé positif | Testé négatif | Non couvert — pourquoi |
+|---|:---:|:---:|---|
+| pose des certs (0600) + chemins exposés | oui | — | — |
+| `katello-certs-check` (bloquant) | oui (rc=0) | oui (stub rc=1 → arrêt) | — |
+
+### Rôle `subscription`
+
+| Tâche | Testé positif | Testé négatif | Non couvert — pourquoi |
+|---|:---:|:---:|---|
+| `register` (ligne construite) | oui (`--org`/`--activationkey` via stub) | — | **Register RÉEL non couvert** : nécessite le réseau CDN Red Hat. |
+| activation des 4 repos | oui (4 repos exacts, ni plus ni moins) | — | — |
+| `subscription-manager status` (bloquant) | oui (rc=0) | oui (stub rc=1 → arrêt) | — |
+| `dnf update` (`*` latest) | non | — | **Non couvert** : mise à jour réelle, gardée par `manage_os_updates` (false sur le conteneur sans repos, verrouillé hors harnais). |
+| reboot conditionnel | non | — | **Non couvert** : `needs-restarting` + `reboot`, gardés par `manage_os_updates`. |
+
+### Rôle `satellite_installer`
+
+| Tâche | Testé positif | Testé négatif | Non couvert — pourquoi |
+|---|:---:|:---:|---|
+| ligne construite (prod ET qual) | oui (9 options + tuning présents, DHCP/DNS/Puppet activés absents) | — | — |
+| `--noop` systématique avant le run | oui (dry-run journalisé) | — | — |
+| idempotence (garde sur answers) | oui (answers présent → non relancé) | — | — |
+| échec bloquant | — | oui (stub rc=1 → arrêt) | — |
+| installation RÉELLE | non | — | **Non couvert** : le vrai satellite-installer exige le paquet `satellite`, absent d'UBI. Seule la ligne construite est vérifiable hors ligne. |
+
+### Rôle `post_checks`
+
+| Tâche | Testé positif | Testé négatif | Non couvert — pourquoi |
+|---|:---:|:---:|---|
+| `satellite-maintain health check` (bloquant) | oui (rc=0) | oui (stub rc=1 → arrêt) | — |
+| `satellite-maintain service status` (bloquant) | oui (rc=0) | oui (stub rc=1 → arrêt) | — |
+| `/api/status` sain (pas juste 200) | non | — | **Non couvert** : exige un Satellite répondant en HTTPS. Sauté sous `simulate`. |
+| ports en écoute (443/8000/8883 tcp, 69 udp) | non | — | **Non couvert** : exige les services réels à l'écoute. Sauté sous `simulate`. |
+
+### Rôle `os_prep`
+
+| Tâche | Testé positif | Testé négatif | Non couvert — pourquoi |
+|---|:---:|:---:|---|
+| template chrony (rendu) | oui (rendu vérifié) | — | — |
+| paquets de base (`dnf`) | non | — | **`os_prep_base_packages` vidé sur le conteneur** : `hyperv-daemons`/`sos` absents des repos UBI hors ligne. La liste réelle sera testée quand une cible RHEL sera disponible. |
+| `hostname` (FQDN) | non | — | **Nécessite systemd.** Pas idempotent dans un conteneur UBI nu. Décidé : conteneur **nu, non privilégié** (CI cible inconnue → on ne parie pas sur `--privileged`). Bascule `ubi-init` possible plus tard si la CI l'autorise. |
+| `service: chronyd` (started/enabled) | non | — | **Nécessite systemd.** Même raison que `hostname`. |
+
+### Playbook complet `deploy_satellite.yml`
+
+| Comportement | Testé | Comment |
+|---|:---:|---|
+| `preflight` (pre_tasks) bloque les rôles | oui | `test-blocking` : preflight forcé en échec → **aucun** rôle ne tourne (rôle marqueur inoffensif à la place des vrais, aucun risque de muter le poste). Contrôle positif inclus. |
+| déploiement bout-en-bout | non | Voir « Intégration conteneur » ci-dessous : non faisable sur conteneur nu. |
+
+Les lignes « non couvert » ne seront exerçables que contre une vraie VM (SELinux + XFS +
+systemd) ou en payant le coût d'un conteneur privilégié. Elles sont documentées ici pour
+qu'on sache précisément ce qu'on ne teste pas — 80 % couverts avec un tableau lucide valent
+mieux que 95 % au prix d'un conteneur que personne ne lance en CI.
+
+## Intégrité du harnais : une suite absente = ROUGE
+
+`make test` passe par `tests/run_all.sh`, qui porte la **liste explicite des suites
+obligatoires**. Si une suite disparaît du disque, perd son `+x`, ou manque à l'appel du
+compte, la cible **échoue** — jamais un vert amputé. Motivation : à un tour, le Makefile
+tronqué a laissé `make test` vert alors qu'une suite ne tournait pas. Un harnais qui se ment
+inspire une confiance pire qu'une absence de harnais. Prouvé : retirer un fichier ou son `+x`
+produit un ROUGE.
+
+## Gates : placeholders et secrets
+
+**Placeholders** — il n'y a **pas** de `test_placeholders.sh` séparé, et c'est délibéré : le
+dépôt committé contient légitimement des `<<...>>` (valeurs de site non remplies). Le seul
+gate pertinent est `preflight/check_placeholders`, exécuté au déploiement contre les variables
+**résolues** (inventaire + vault), y compris les **secrets du vault** et les serveurs NTP. Un
+second mécanisme statique ne ferait que diverger.
+
+**`test_no_secrets.sh`** — scan best-effort des fichiers de config réels.
+
+| Ce qu'il prouve | Ce qu'il NE prouve PAS |
+|---|---|
+| Pas de bloc de clé privée PEM, pas de `password`/`key`/`token` en clair dans inventory/, roles/, playbooks/, racine | Rien sur l'historique Git ; rien sur un fichier hors scope |
+
+La vraie protection reste le `.gitignore` (`vault.yml`, `tests/certs/`) + la discipline du
+vault. `tests/` est exclu du scan (fausses valeurs par conception). Ce test attrape le secret
+collé par accident, pas l'attaquant — la ligne verte ne doit pas endormir la vigilance.
+
+## Intégration conteneur (podman) — limite assumée
+
+Le `Containerfile` fournit une cible UBI 9 nue pour piloter les rôles via
+`containers.podman.podman`. **Mais le déploiement bout-en-bout n'y est pas jouable** :
+`os_prep` (`hostname`, `service: chronyd`) exige systemd, absent d'un conteneur non
+privilégié. Le conteneur sert donc à des vérifications isolées par rôle, pas à un
+`deploy_satellite.yml` complet. Le vrai bout-en-bout exige une VM (ou un conteneur
+`ubi-init` privilégié, non retenu — cf. tableau `os_prep`).
+
+Le garde-fou le plus critique — `preflight` en `pre_tasks` qui bloque les rôles — est,
+lui, prouvé **sans** conteneur (`make test-blocking`, rôle marqueur), donc indépendant de
+podman.
+
+## Pourquoi `simulate` est sûr
+
+`simulate` n'est vrai que pour le groupe `satellite_test`. Le tout premier contrôle du
+`preflight` (`guard_simulate`) refuse `simulate=true` sur tout inventaire réel : un
+`-e simulate=true` égaré ne peut donc pas désarmer les contrôles bloquants de prod/qual.
+Ce garde-fou est lui-même testé (cas négatif ci-dessus).
+
+## Certificats de test
+
+`make test-certs` génère `tests/certs/{test,wrong}/` (CN/SAN `test-satellite.invalid` et
+`wrong-satellite.invalid`). Jamais commis (`.gitignore`) : un cert jetable dans Git finit
+copié ailleurs. Le cas `wrong` prouve que `check_certificate` bloque un cert au mauvais CN.

@@ -1,0 +1,16 @@
+---
+galaxy_info:
+  role_name: subscription
+  namespace: satellite_deploy
+  author: satellite-deploy
+  description: >-
+    Abonnement au CDN Red Hat (activation key), activation explicite des 4 repos requis,
+    mise à jour système et reboot conditionnel. Chaque environnement a son propre manifest
+    (CDN pour les deux, pas de dépendance qualif→prod).
+  license: MIT
+  min_ansible_version: "2.14"
+  platforms:
+    - name: EL
+      versions:
+        - "9"
+dependencies: []

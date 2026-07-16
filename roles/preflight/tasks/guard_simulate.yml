@@ -1,0 +1,16 @@
+---
+# Inverse la logique de neutralisation : au lieu de désactiver des contrôles quand
+# simulate=true, on INTERDIT simulate d'exister ailleurs que dans le harnais. Ainsi un
+# -e simulate=true égaré dans un pipeline, ou une fuite en group_vars réel, ne peut PAS
+# désarmer les contrôles bloquants sur prod/qual. Le mode dégradé devient inaccessible.
+- name: "Interdiction de simulate hors du harnais de test"
+  ansible.builtin.assert:
+    that: >-
+      not (simulate | bool)
+      or inventory_hostname in (groups['satellite_test'] | default([]))
+    fail_msg: >-
+      simulate=true sur un inventaire réel ({{ inventory_hostname }}). Refus absolu :
+      cela désactiverait les contrôles bloquants du preflight. Retire simulate des
+      variables et de la ligne de commande, ou cible le harnais (groupe satellite_test).
+    success_msg: "simulate={{ simulate | bool }} — cohérent avec l'inventaire."
+    quiet: true

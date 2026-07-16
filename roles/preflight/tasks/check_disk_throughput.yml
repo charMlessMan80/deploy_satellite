@@ -1,0 +1,39 @@
+---
+# Débit disque sur /var/lib/pulp : AVERTISSEMENT, jamais blocage. Un disque lent
+# n'empêche pas l'installation, il rend les publications de content views pénibles —
+# autant le savoir avant de se demander pourquoi une publication dure trois heures.
+# Neutralisé sous simulate.
+- name: "Mesure du débit d'écriture (256 Mio temporaire) sur {{ pulp_mount }}"
+  ansible.builtin.command:
+    cmd: >-
+      dd if=/dev/zero of={{ pulp_mount }}/.preflight_iotest
+      bs=1M count=256 oflag=direct conv=fdatasync
+  environment:
+    LC_ALL: C
+  changed_when: false
+  # check_mode: false — écrit réellement un fichier temporaire aussitôt supprimé.
+  # Impossible en --check, mais ce n'est qu'un avertissement, jamais bloquant.
+  check_mode: false
+  register: preflight_iotest
+  failed_when: false
+  when: not (simulate | bool)
+
+- name: "Nettoyage du fichier de mesure"
+  ansible.builtin.file:
+    path: "{{ pulp_mount }}/.preflight_iotest"
+    state: absent
+  changed_when: false
+  when: not (simulate | bool)
+
+- name: "Avertir si le débit est sous le seuil"
+  ansible.builtin.debug:
+    msg: >-
+      AVERTISSEMENT : débit {{ _mbs }} Mo/s sur {{ pulp_mount }}, sous le seuil de
+      {{ disk_min_mbs }} Mo/s. Installation possible mais publications lentes.
+  vars:
+    _mbs: >-
+      {{ ((preflight_iotest.stderr | default('')
+           | regex_findall('([0-9.]+) MB/s')) + ['0']) | first }}
+  when:
+    - not (simulate | bool)
+    - (_mbs | float) < (disk_min_mbs | float)

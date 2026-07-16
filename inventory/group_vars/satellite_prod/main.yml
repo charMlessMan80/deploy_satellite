@@ -1,0 +1,26 @@
+---
+# Variables PRODUCTION. Toute valeur propre au site est un placeholder <<...>> résolu
+# au déploiement ; les dimensions viennent de la matrice d'architecture (concrètes).
+#
+# Clés impérativement incluses dans le double de test satellite_test (cf.
+# tests/test_vars_symmetry.sh) : une clé ici absente du double ferait passer le harnais
+# pour une mauvaise raison.
+env_name: prod
+
+# FQDN de l'environnement — doit correspondre à l'hôte de inventory/prod.yml et au CN/SAN
+# du certificat. Source de vérité unique.
+satellite_fqdn: "<<satellite.example.com>>"
+
+# Seed ansible-core attendu : le preflight compare `hostname -f` du nœud de contrôle à
+# cette valeur et refuse de tourner depuis le mauvais seed.
+expected_seed: "<<seed-prod.example.com>>"
+
+# Organisation Satellite (créée par l'autre dépôt ; ici seulement référencée).
+satellite_org: "<<PROD_ORG>>"
+
+# Tailles minimales des montages dédiés — vérifiées, jamais créées (layout Kickstart).
+pulp_min_size_gb: 500
+pgsql_min_size_gb: 100
+
+# Activation key RHSM propre à la production (manifest dédié). Depuis le vault per-env.
+rhsm_activation_key: "{{ vault_rhsm_activation_key }}"

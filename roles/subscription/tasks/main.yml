@@ -1,0 +1,94 @@
+---
+# Abonnement au CDN Red Hat. Décision d'architecture : CDN pour les DEUX environnements,
+# chacun son manifest. La qualif doit valider le contenu AVANT la prod ; la faire consommer
+# la prod inverserait l'ordre et créerait une dépendance qualif→prod (une panne prod
+# paralyserait la qualif). Coût assumé : un abonnement de plus.
+#
+# subscription-manager est stubé sous simulate (PATH préfixé). Sont testables hors ligne :
+# la ligne register, l'activation des 4 repos, le statut bloquant. Ne le sont PAS : le
+# register RÉEL (réseau CDN), le dnf update, le reboot (cf. tests/README.md).
+
+# VERROU EN TÊTE (PATTERNS.md §5) : un rôle vérifie qu'il a le droit de tourner AVANT toute
+# lecture ou dérivation. manage_os_updates=false n'est toléré que dans le harnais ; sinon
+# le Satellite s'installerait sur un système non patché, sans que personne ne le voie.
+- name: "Verrou : manage_os_updates=false interdit hors du harnais"
+  ansible.builtin.assert:
+    that: >-
+      (manage_os_updates | bool)
+      or inventory_hostname in (groups['satellite_test'] | default([]))
+    fail_msg: >-
+      manage_os_updates=false sur un hôte réel ({{ inventory_hostname }}). Interdit :
+      installerait le Satellite sur un système non patché, sans que personne ne le voie.
+      Cette désactivation n'est tolérée que pour satellite_test (conteneur sans repos).
+    quiet: true
+
+- name: "État d'enregistrement RHSM"
+  ansible.builtin.command: subscription-manager identity
+  environment: "{{ _subscription_env }}"
+  changed_when: false
+  failed_when: false
+  register: rhsm_identity
+
+- name: "Enregistrement au CDN Red Hat (activation key, si non enregistré)"
+  ansible.builtin.command:
+    cmd: >-
+      subscription-manager register
+      --org {{ rhsm_org_id }}
+      --activationkey {{ rhsm_activation_key }}
+  environment: "{{ _subscription_env }}"
+  register: rhsm_register
+  changed_when: rhsm_register.rc == 0
+  when: rhsm_identity.rc != 0
+  no_log: true   # l'activation key ne doit jamais fuiter dans les logs Ansible
+
+- name: "Repos actuellement activés"
+  ansible.builtin.command: subscription-manager repos --list-enabled
+  environment: "{{ _subscription_env }}"
+  changed_when: false
+  failed_when: false
+  register: rhsm_enabled
+
+# Désactive tout puis active EXACTEMENT les 4 repos requis, seulement s'il en manque
+# (idempotent : au second run, tous présents → tâche sautée).
+- name: "Active exactement les repos requis (désactive tout le reste)"
+  ansible.builtin.command:
+    cmd: >-
+      subscription-manager repos --disable "*"
+      {% for r in subscription_repos %}--enable {{ r }} {% endfor %}
+  environment: "{{ _subscription_env }}"
+  register: rhsm_repos_set
+  changed_when: rhsm_repos_set.rc == 0
+  when: subscription_repos | reject('in', rhsm_enabled.stdout | default('')) | list | length > 0
+
+- name: "Statut de l'abonnement (bloquant)"
+  ansible.builtin.command: subscription-manager status
+  environment: "{{ _subscription_env }}"
+  changed_when: false
+  register: rhsm_status
+  # Pas de failed_when : un rc non nul (statut non conforme) DOIT arrêter le rôle.
+
+# --- Mise à jour système ---------------------------------------------------------------
+# Le levier n'est PAS simulate (« je suis en bac à sable ») mais manage_os_updates (« ne
+# patche pas cette machine ») : simulate ne décide jamais SI une tâche de production
+# s'exécute, seulement COMMENT (cf. PATTERNS.md §4). Verrou vérifié en tête du rôle.
+- name: "Mise à jour complète du système"  # noqa: package-latest
+  ansible.builtin.dnf:
+    name: "*"
+    state: latest
+  register: system_update
+  when: manage_os_updates | bool
+
+- name: "Faut-il redémarrer ? (noyau / glibc / systemd)"
+  ansible.builtin.command: needs-restarting -r
+  register: needs_reboot
+  changed_when: false
+  failed_when: false
+  # À VÉRIFIER : needs-restarting est fourni par dnf-utils (RHEL 9) — présence à confirmer
+  # sur la cible ; sinon l'ajouter aux paquets de base d'os_prep.
+  when: manage_os_updates | bool
+
+- name: "Redémarrage conditionnel si requis"
+  ansible.builtin.reboot:
+  when:
+    - manage_os_updates | bool
+    - (needs_reboot.rc | default(0)) == 1

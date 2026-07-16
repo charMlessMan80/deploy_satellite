@@ -1,0 +1,13 @@
+---
+# Inventaire QUALIFICATION — fichier séparé délibérément.
+# Symétrique de prod.yml : on cible ce fichier explicitement (-i inventory/qual.yml).
+# On déploie toujours la qualif d'abord, la prod ensuite.
+#
+# Le FQDN est l'unique source de vérité — pas d'ansible_host : le PTR DNS est un
+# contrôle bloquant du préflight, on n'installe pas si le nom ne résout pas.
+# Aucune var inline : l'inventaire ne porte que la topologie, le reste vit dans group_vars/.
+all:
+  children:
+    satellite_qual:
+      hosts:
+        "<<satellite-qual.example.com>>":
