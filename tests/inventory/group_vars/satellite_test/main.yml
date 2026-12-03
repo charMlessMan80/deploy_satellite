@@ -11,7 +11,7 @@
 # jamais par accident, aucun risque de taper une vraie machine depuis le harnais.
 #
 # simulate=true UNIQUEMENT ici : le rôle preflight n'accepte ce mode que pour les hôtes
-# du groupe satellite_test. Sur prod/qual, all/main.yml impose simulate=false.
+# du groupe satellite_test. Sur prod/qual, all/00-main.yml impose simulate=false.
 simulate: true
 env_name: test
 expected_seed: localhost          # neutralisé sous simulate (contrôle de seed)
@@ -70,8 +70,9 @@ hpam_run_as_domain: "TEST.INVALID"
 hpam_ca_path: "{{ inventory_dir }}/../certs/hpam/ca.crt"
 
 # Miroir des vars communes de group_vars/all que le conteneur doit voir (le gardien de
-# symétrie vérifie all/ ⊆ ce double). Valeur neutre : le conteneur n'utilise pas le SSH.
+# symétrie vérifie all/ ⊆ ce double). Valeurs neutres : connexion locale, pas de SSH.
 ansible_ssh_common_args: ""
+ansible_host: localhost
 
 # Overrides os_prep pour le conteneur UBI (pas de vrai AD ; paquets/services réels gérés
 # quand le Containerfile existera). DC factice (.invalid) et liste de paquets vide pour

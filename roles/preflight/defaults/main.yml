@@ -1,5 +1,21 @@
 ---
 # Chemins et seuils du pré-vol. Surchargeable par group_vars si un site diverge.
+# Variables du SITE obligatoires (renseignées dans 99-site.yml, hors dépôt). SOURCE UNIQUE :
+# lue par preflight/check_site_vars (refus si vide) et par tests/test_site_vars.sh (déclarée
+# dans les group_vars versionnés des DEUX environnements). L'URL HPAM de l'environnement
+# (hpam_base_url_qa ou _prod selon hpam_environment_code) est ajoutée par le contrôle.
+preflight_required_site_vars:
+  - satellite_fqdn
+  - expected_seed
+  - satellite_alias
+  - satellite_pfx_path
+  - satellite_pfx_password_hpam_title
+  - satellite_pfx_password_hpam_folder
+  - satellite_initial_organization
+  - satellite_initial_location
+  - hpam_api_key_service_url
+  - hpam_run_as_domain
+
 pulp_mount: /var/lib/pulp
 pgsql_mount: /var/lib/pgsql
 

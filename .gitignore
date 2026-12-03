@@ -2,6 +2,10 @@
 # elle-même contient ces valeurs : elle ne doit JAMAIS être publiée.
 tests/forbidden_patterns.local
 
+# Valeurs du site (dépôt public) : 99-site.yml par groupe, déposé à la main sur le seed.
+# Seuls les modèles 99-site.yml.example (entièrement commentés) sont versionnés.
+inventory/group_vars/*/99-site.yml
+
 # Secrets — le vault n'est jamais commis, seul vault.yml.example l'est (commun + per-env)
 inventory/group_vars/*/vault.yml
 

@@ -1,0 +1,13 @@
+# Modèle de 99-site.yml — groupe all (valeurs du site communes aux deux environnements).
+# Copier en 99-site.yml DANS CE DOSSIER, sur le seed uniquement (fichier ignoré par git),
+# puis décommenter et renseigner. Aucune valeur réelle ici : le dépôt est public.
+# Valeur contenant un antislash : guillemets SIMPLES (en guillemets doubles, YAML
+# interprète « \ » comme un échappement).
+#
+# HPAM (BeyondTrust Password Safe), mêmes noms que dans rhel_post_install :
+# hpam_base_url_qa: "https://hpam-qa.example.com:8443/BeyondTrust/api/public/v3"
+# hpam_base_url_prod: "https://hpam-prod.example.com:8443/BeyondTrust/api/public/v3"
+# hpam_api_key_service_url: "https://frameworkservices.example.com/vault/secrets"
+# hpam_run_as_domain: "EXAMPLE.LOCAL"
+# Optionnel : AC pour vérifier HPAM si elle n'est pas dans le magasin système du seed.
+# hpam_ca_path: "/chemin/vers/ac-hpam.crt"

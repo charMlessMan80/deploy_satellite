@@ -1,19 +1,20 @@
 ---
-# Variables PRODUCTION. Toute valeur propre au site est un placeholder <<...>> résolu
-# au déploiement ; les dimensions viennent de la matrice d'architecture (concrètes).
+# Variables PRODUCTION, VERSIONNÉES : structure et valeurs non propres au site. Toute
+# valeur du site est VIDE ici et renseignée dans 99-site.yml (même dossier, ignoré par git,
+# cf. 99-site.yml.example). Le preflight échoue si une variable obligatoire reste vide
+# (roles/preflight/defaults : preflight_required_site_vars).
 #
-# Clés impérativement incluses dans le double de test satellite_test (cf.
-# tests/test_vars_symmetry.sh) : une clé ici absente du double ferait passer le harnais
-# pour une mauvaise raison.
+# Mêmes clés que l'autre environnement (tests/test_site_vars.sh) et incluses dans le double
+# de test satellite_test (tests/test_vars_symmetry.sh).
 env_name: prod
 
 # Instance HPAM qui détient les secrets de cet environnement (Q ou P). À VÉRIFIER : les
 # secrets Satellite de production sont-ils bien dans l'instance HPAM de production ?
 hpam_environment_code: "P"
 
-# FQDN de l'environnement — doit correspondre à l'hôte de inventory/prod.yml et au CN/SAN
-# du certificat. Source de vérité unique.
-satellite_fqdn: "<<satellite.example.com>>"
+# FQDN du serveur (nom réel, jamais l'alias) : connexion (ansible_host), DNS A + PTR, SAN du
+# certificat. Source de vérité unique.
+satellite_fqdn: ""
 
 # Alias du serveur (nom supplémentaire, présent dans le SAN du certificat). Le serveur
 # reste TOUJOURS identifié par satellite_fqdn ; l'alias sert à l'accès humain (interface
@@ -31,7 +32,7 @@ satellite_pfx_password_hpam_folder: ""
 
 # Seed ansible-core attendu : le preflight compare `hostname -f` du nœud de contrôle à
 # cette valeur et refuse de tourner depuis le mauvais seed.
-expected_seed: "<<seed-prod.example.com>>"
+expected_seed: ""
 
 # Organisation et emplacement initiaux créés par satellite-installer
 # (--foreman-initial-organization/-location). OBLIGATOIRES, sans valeur par défaut : le

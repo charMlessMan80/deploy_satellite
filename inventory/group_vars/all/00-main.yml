@@ -1,5 +1,12 @@
 ---
-# Variables communes aux deux environnements (prod et qual).
+# Variables communes aux deux environnements (prod et qual), VERSIONNÉES.
+#
+# VALEURS DU SITE : jamais ici (dépôt public). Elles vivent dans 99-site.yml, à côté de ce
+# fichier, IGNORÉ par git et déposé à la main sur le seed (cf. 99-site.yml.example). Le
+# préfixe 00- n'est pas cosmétique : Ansible charge les fichiers d'un dossier group_vars par
+# ordre alphabétique, le dernier gagne. « 99-site.yml » passe APRÈS « 00-main.yml », donc
+# les valeurs du site l'emportent sur les valeurs vides d'ici (avec « main.yml », c'était
+# l'inverse : « 9 » < « m »). Vérifié en ansible-core 2.14.
 #
 # simulate : commutateur du harnais de test hors-ligne. DÉFINI EXPLICITEMENT à false,
 # jamais laissé à un default(false) dans les tâches — on veut une valeur, pas une absence.
@@ -8,16 +15,18 @@
 # prod/qual, quoi qu'on passe en -e.
 simulate: false
 
+# L'inventaire ne porte que des noms LOGIQUES (aucune valeur du site) : la connexion se fait
+# sur satellite_fqdn, qui reste l'unique source de vérité du nom du serveur.
+ansible_host: "{{ satellite_fqdn }}"
+
 # Connexion surchargeable dès maintenant : une Capsule en DMZ viendra peut-être plus
 # tard et on ne veut pas refactorer la connexion à ce moment-là. Vide par défaut =
 # SSH direct sur le même VLAN que le seed.
 ansible_ssh_common_args: ""
 
-# Sources NTP = contrôleurs de domaine AD (jamais un pool public : la dérive d'horloge
-# casse Kerberos et la validation SSL). Communes aux deux environnements (même AD).
-ad_dc_ntp_servers:
-  - "<<dc1.example.com>>"
-  - "<<dc2.example.com>>"
+# Sources NTP = contrôleurs de domaine AD. Liste vide ici : la configuration chrony quitte
+# ce dépôt (rhel_post_install en est propriétaire, commit chrony à venir).
+ad_dc_ntp_servers: []
 
 # Certificats : le PFX (satellite_pfx_path, par environnement) est extrait sur la cible dans
 # ce répertoire (0700 root) pour satellite-installer. Var commune : certificates y écrit,

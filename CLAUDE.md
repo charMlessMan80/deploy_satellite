@@ -97,8 +97,15 @@ hôtes. Sur-allouer les workers Puma/Dynflow dégrade les performances. Ne propo
    Une clé privée dans Git, même chiffrée, voyage partout où le dépôt va. **Le vault ne contient que
    des mots de passe.**
 
-8. **Toute valeur propre à un site est un placeholder `<<...>>`.** `tests/test_placeholders.sh`
-   échoue s'il en reste un au moment du déploiement — c'est voulu.
+8. **Aucune valeur propre au site dans le dépôt (public).** Elles vivent dans
+   `inventory/group_vars/<groupe>/99-site.yml`, ignoré par git, déposé à la main sur le seed
+   (modèles entièrement commentés : `99-site.yml.example`). Les fichiers versionnés
+   (`00-main.yml`) ne contiennent que des valeurs vides ou des exemples commentés ; l'inventaire
+   ne porte que des noms logiques. Le preflight échoue si une variable obligatoire reste vide
+   (`check_site_vars`, liste unique `preflight_required_site_vars`) ou si un `<<...>>` subsiste
+   (`check_placeholders`). `tests/test_site_vars.sh` prouve que prod et qual déclarent les mêmes
+   variables, vides ; `tests/test_history_clean.sh` qu'aucune valeur réelle n'est dans
+   l'historique.
 
 ### Prérequis Satellite
 

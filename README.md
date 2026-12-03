@@ -79,6 +79,16 @@ make test          # symétrie des vars + preflight + certificates
 make help          # liste des cibles
 ```
 
+## Variables du site : hors du dépôt
+
+Le dépôt est **public** : aucun nom de serveur, domaine, IP ni nom de coffre n'y figure.
+L'inventaire ne porte que des noms logiques (`satellite-qual`, `satellite-prod`) ; la
+connexion se fait sur `satellite_fqdn`. Les valeurs du site vont dans
+`inventory/group_vars/<groupe>/99-site.yml` (ignoré par git), sur le seed, à partir des
+modèles `99-site.yml.example`. Les fichiers versionnés s'appellent `00-main.yml` : Ansible
+charge un dossier `group_vars` par ordre alphabétique, `99-site.yml` passe donc après et
+l'emporte.
+
 ## Secrets
 
 Aucun secret dans le dépôt. Les mots de passe passent par `ansible-vault` (voir

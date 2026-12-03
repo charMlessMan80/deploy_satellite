@@ -1,18 +1,7 @@
 ---
-# Organisation et emplacement initiaux : obligatoires, sans valeur par défaut. Actif même
+# Organisation et emplacement initiaux : leur présence est vérifiée par check_site_vars
+# (liste unique des variables du site). Ici, seulement le libellé définitif. Actif même
 # sous simulate (pure logique de variables).
-- name: "Organisation et emplacement initiaux non vides"
-  ansible.builtin.assert:
-    that:
-      - (satellite_initial_organization | default('') | string | trim) | length > 0
-      - (satellite_initial_location | default('') | string | trim) | length > 0
-    fail_msg: >-
-      satellite_initial_organization et satellite_initial_location sont obligatoires
-      (organisation = « {{ satellite_initial_organization | default('') }} », emplacement =
-      « {{ satellite_initial_location | default('') }} »). Renseigne-les dans les variables
-      du site (hors dépôt) avant de déployer.
-    quiet: true
-
 # Le libellé (label) de l'organisation est dérivé du nom par Katello et NE PEUT PLUS être
 # changé ensuite (doc 6.19 : « cannot be changed afterwards »). On l'affiche pour qu'il soit
 # relu AVANT l'installation. Règle reproduite de Katello::Util::Model.labelize (branche

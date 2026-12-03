@@ -10,18 +10,13 @@
 # le PFX ; clé ↔ certificat ; SAN contenant EXACTEMENT le FQDN et l'alias (et le CN) ;
 # chaîne intermédiaire + racine qui vérifie le certificat ; certificat non expiré.
 
-- name: "Certificat : variables renseignées"
+# Présence des variables : check_site_vars (liste unique). Ici, leur cohérence.
+- name: "Certificat : l'alias doit différer du FQDN"
   ansible.builtin.assert:
-    that:
-      - (satellite_pfx_path | default('') | length) > 0
-      - (satellite_alias | default('') | length) > 0
-      - (satellite_pfx_password_hpam_title | default('') | length) > 0
-      - (satellite_pfx_password_hpam_folder | default('') | length) > 0
-      - satellite_alias != satellite_fqdn
+    that: satellite_alias != satellite_fqdn
     fail_msg: >-
-      satellite_pfx_path, satellite_alias, satellite_pfx_password_hpam_title et
-      satellite_pfx_password_hpam_folder sont obligatoires (variables du site, hors dépôt),
-      et l'alias doit différer du FQDN ({{ satellite_fqdn }} : nom du serveur, jamais l'alias).
+      satellite_alias = satellite_fqdn : l'alias doit différer du FQDN ({{ satellite_fqdn }}
+      est le nom du serveur, jamais l'alias).
     quiet: true
 
 - name: "Certificat : propriétaire et droits du PFX et de son répertoire"

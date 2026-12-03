@@ -19,6 +19,7 @@ bash tests/gen_test_certs.sh >/dev/null || { echo "ÉCHEC : génération des cer
 # sans disparaître d'ici → ROUGE (c'est le but).
 REQUIRED_SUITES=(
   tests/test_vars_symmetry.sh
+  tests/test_site_vars.sh
   tests/test_preflight_negatives.sh
   tests/test_certificates.sh
   tests/test_subscription.sh

@@ -30,7 +30,7 @@ cd "${REPO_ROOT}"
 # (Périmètre volontairement limité aux group_vars, comme la règle. Étendre aux role defaults
 #  serait un élargissement conscient, pas un oubli.)
 mapfile -t FILES < <(find inventory/group_vars tests/inventory/group_vars \
-  -type f \( -name '*.yml' -o -name '*.yaml' \) -not -name 'vault.yml' | sort)
+  -type f \( -name '*.yml' -o -name '*.yaml' \) -not -name 'vault.yml' -not -name '99-site.yml' | sort)
 
 # ── ALLOWLIST ────────────────────────────────────────────────────────────────────────────
 # Chemins absolus LÉGITIMES = emplacements de la MACHINE CIBLE (seed / RHEL 9 / tmp du

@@ -120,7 +120,7 @@ pfx_case "secret HPAM introuvable" "0 secret(s) de titre exactement égal" test 
   -e satellite_pfx_password_hpam_title=nothing-here
 pfx_case "alias égal au FQDN" "l'alias doit différer du FQDN" test \
   -e satellite_alias=test-satellite.invalid
-assert_fail "check_certificate : alias non renseigné" "sont obligatoires" \
+assert_fail "check_site_vars : alias non renseigné" "« satellite_alias » est vide" \
   -i "${CONTAINER}" -e ansible_connection=local -e "satellite_alias=''"
 
 # d-bis) droits du PFX et de son répertoire (compte courant, 0600, répertoire 0700)
@@ -157,11 +157,11 @@ else
 fi
 
 # e) organisation / emplacement initiaux vides -> refus
-assert_fail "check_installer_inputs refuse une organisation vide" \
-  "satellite_initial_organization et satellite_initial_location sont obligatoires" \
+assert_fail "check_site_vars refuse une organisation vide" \
+  "« satellite_initial_organization » est vide" \
   -i "${CONTAINER}" -e ansible_connection=local -e "satellite_initial_organization=''"
-assert_fail "check_installer_inputs refuse un emplacement vide (espaces seuls)" \
-  "satellite_initial_organization et satellite_initial_location sont obligatoires" \
+assert_fail "check_site_vars refuse un emplacement vide (espaces seuls)" \
+  "« satellite_initial_location » est vide" \
   -i "${CONTAINER}" -e ansible_connection=local -e '{"satellite_initial_location": "   "}'
 
 # f) libellé définitif affiché, dérivé comme Katello (suites hors [A-Za-z0-9_-] -> « _ »)
@@ -179,6 +179,14 @@ if grep -qF "UUID aléatoire" <<<"${out}"; then
 else
   echo "KO  : nom non ASCII non signalé" >&2; fails=$((fails + 1))
 fi
+
+# g) check_site_vars : URL HPAM de l'environnement (choisie par le code Q/P) vide -> refus
+assert_fail "check_site_vars refuse l'URL HPAM vide de l'environnement" \
+  "« hpam_base_url_qa » est vide" \
+  -i "${CONTAINER}" -e ansible_connection=local -e "hpam_base_url_qa=''"
+assert_fail "check_site_vars refuse un seed attendu vide" \
+  "« expected_seed » est vide" \
+  -i "${CONTAINER}" -e ansible_connection=local -e "expected_seed=''"
 
 # Référence : en simulate, tout ce qui est couvrable passe
 assert_pass "preflight passe en simulate (happy path)" \

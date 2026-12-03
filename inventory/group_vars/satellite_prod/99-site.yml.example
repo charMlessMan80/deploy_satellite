@@ -1,0 +1,13 @@
+# Modèle de 99-site.yml — groupe satellite_prod (PRODUCTION).
+# Copier en 99-site.yml DANS CE DOSSIER, sur le seed uniquement (fichier ignoré par git),
+# puis décommenter et renseigner. Aucune valeur réelle ici : le dépôt est public.
+# Valeur contenant un antislash (dossier HPAM) : guillemets SIMPLES.
+#
+# satellite_fqdn: "satellite-prod.example.com"        # nom RÉEL du serveur (A + PTR), jamais l'alias
+# satellite_alias: "satellite-prod-alias.example.org" # nom supplémentaire, présent dans le SAN
+# expected_seed: "seed-prod.example.com"              # `hostname -f` du seed de cet environnement
+# satellite_pfx_path: "/home/compte/certs/satellite/serveur.pfx"  # compte courant, 0600, dossier 0700
+# satellite_pfx_password_hpam_title: "titre complet et exact du secret"
+# satellite_pfx_password_hpam_folder: 'dossier\sous-dossier'
+# satellite_initial_organization: "Organisation"       # libellé dérivé DÉFINITIF (affiché par le preflight)
+# satellite_initial_location: "Emplacement"

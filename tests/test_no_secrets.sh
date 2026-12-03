@@ -23,6 +23,8 @@ mapfile -t FILES < <(find . -type f \
   -not -path './collections/*' \
   -not -path './.git/*' \
   -not -name 'vault.yml' \
+  -not -name '99-site.yml' \
+  -not -name 'forbidden_patterns.local' \
   -not -name '*.log')
 
 if [[ ${#FILES[@]} -eq 0 ]]; then

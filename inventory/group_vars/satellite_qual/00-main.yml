@@ -1,15 +1,20 @@
 ---
-# Variables QUALIFICATION. Symétrique de satellite_prod. On déploie toujours la qualif
-# d'abord, la prod ensuite.
+# Variables QUALIFICATION, VERSIONNÉES : structure et valeurs non propres au site. Toute
+# valeur du site est VIDE ici et renseignée dans 99-site.yml (même dossier, ignoré par git,
+# cf. 99-site.yml.example). Le preflight échoue si une variable obligatoire reste vide
+# (roles/preflight/defaults : preflight_required_site_vars).
+#
+# Mêmes clés que l'autre environnement (tests/test_site_vars.sh) et incluses dans le double
+# de test satellite_test (tests/test_vars_symmetry.sh).
 env_name: qual
 
 # Instance HPAM qui détient les secrets de cet environnement (Q ou P). À VÉRIFIER : les
 # secrets Satellite de qualification sont-ils dans l'instance HPAM de qualification ?
 hpam_environment_code: "Q"
 
-# FQDN de l'environnement — CN distinct de la prod (PKI d'entreprise). Doit correspondre
-# à l'hôte de inventory/qual.yml et au CN/SAN du certificat.
-satellite_fqdn: "<<satellite-qual.example.com>>"
+# FQDN du serveur (nom réel, jamais l'alias) : connexion (ansible_host), DNS A + PTR, SAN du
+# certificat. Source de vérité unique.
+satellite_fqdn: ""
 
 # Alias du serveur (nom supplémentaire, présent dans le SAN du certificat). Le serveur
 # reste TOUJOURS identifié par satellite_fqdn ; l'alias sert à l'accès humain (interface
@@ -25,8 +30,9 @@ satellite_pfx_path: ""
 satellite_pfx_password_hpam_title: ""
 satellite_pfx_password_hpam_folder: ""
 
-# Seed ansible-core de qualification.
-expected_seed: "<<seed-qual.example.com>>"
+# Seed ansible-core attendu : le preflight compare `hostname -f` du nœud de contrôle à
+# cette valeur et refuse de tourner depuis le mauvais seed.
+expected_seed: ""
 
 # Organisation et emplacement initiaux créés par satellite-installer
 # (--foreman-initial-organization/-location). OBLIGATOIRES, sans valeur par défaut : le
@@ -35,7 +41,7 @@ expected_seed: "<<seed-qual.example.com>>"
 satellite_initial_organization: ""
 satellite_initial_location: ""
 
-# Tailles minimales des montages dédiés (matrice d'architecture).
+# Tailles minimales des montages dédiés — vérifiées, jamais créées (layout Kickstart).
 pulp_min_size_gb: 200
 pgsql_min_size_gb: 50
 

@@ -22,9 +22,9 @@ TEST_VARS="${REPO_ROOT}/tests/inventory/group_vars/satellite_test/main.yml"
 # all/ ou d'un env que le harnais doit voir doit exister dans le double de test, sinon un
 # rôle lit une var indéfinie (bug rencontré deux fois). On vérifie les trois.
 ENV_VARS=(
-  "${REPO_ROOT}/inventory/group_vars/all/main.yml"
-  "${REPO_ROOT}/inventory/group_vars/satellite_prod/main.yml"
-  "${REPO_ROOT}/inventory/group_vars/satellite_qual/main.yml"
+  "${REPO_ROOT}/inventory/group_vars/all/00-main.yml"
+  "${REPO_ROOT}/inventory/group_vars/satellite_prod/00-main.yml"
+  "${REPO_ROOT}/inventory/group_vars/satellite_qual/00-main.yml"
 )
 
 if [[ ! -f "${TEST_VARS}" ]]; then

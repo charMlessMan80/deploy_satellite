@@ -30,7 +30,9 @@ préparé.
    `inventory/group_vars/satellite_{prod,qual}/vault.yml` (copiés des `.example`, complétés,
    `ansible-vault encrypt`). Aucun `<<...>>` restant.
    🔎 `ansible-vault view ...` → valeurs réelles, pas de placeholder.
-3. **`group_vars` remplis** : FQDN, org, seed attendu, tailles, DC NTP — plus aucun `<<...>>`.
+3. **Variables du site** : `inventory/group_vars/{all,satellite_qual}/99-site.yml` copiés
+   des `99-site.yml.example`, décommentés, renseignés (fichiers ignorés par git, jamais
+   commis). 🔎 le preflight liste toute variable obligatoire restée vide (`check_site_vars`).
 4. **DNS dans l'AD** : enregistrement A **et** PTR pour le FQDN.
    🔎 `getent ahostsv4 <fqdn>` puis `getent hosts <ip>` → le PTR renvoie le FQDN.
 5. **Layout disque** (posé par le Kickstart, autre dépôt) : `/var/lib/pulp` et

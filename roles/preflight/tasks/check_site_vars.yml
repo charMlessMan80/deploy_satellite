@@ -1,0 +1,19 @@
+---
+# Les valeurs du site ne sont jamais dans le dépôt (public) : elles viennent de
+# group_vars/<groupe>/99-site.yml, ignoré par git. Une variable obligatoire restée vide
+# signifie un 99-site.yml absent ou incomplet : on s'arrête ici, avant tout contrôle qui
+# l'utiliserait avec un message moins clair. Actif même sous simulate. Liste : source
+# unique dans roles/preflight/defaults (preflight_required_site_vars).
+- name: "Variable du site obligatoire renseignée"
+  ansible.builtin.assert:
+    that: (lookup('vars', item, default='') | string | trim | length) > 0
+    fail_msg: >-
+      « {{ item }} » est vide ou absente. Renseigne-la dans
+      inventory/group_vars/<groupe>/99-site.yml (jamais commis ; modèle :
+      99-site.yml.example dans le même dossier).
+    quiet: true
+  loop: >-
+    {{ preflight_required_site_vars
+       + [('hpam_base_url_qa' if (hpam_environment_code | default('')) == 'Q' else 'hpam_base_url_prod')] }}
+  loop_control:
+    label: "{{ item }}"

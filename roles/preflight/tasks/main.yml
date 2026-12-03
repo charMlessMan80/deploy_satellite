@@ -11,6 +11,9 @@
 - name: "Garde-fou : simulate interdit hors du harnais"
   ansible.builtin.import_tasks: guard_simulate.yml
 
+- name: "Variables du site renseignées (99-site.yml)"
+  ansible.builtin.import_tasks: check_site_vars.yml
+
 - name: "Exécution depuis le bon seed"
   ansible.builtin.import_tasks: check_seed.yml
 
