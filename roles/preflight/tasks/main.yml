@@ -38,6 +38,9 @@
 - name: "Organisation et emplacement initiaux renseignés (libellé définitif affiché)"
   ansible.builtin.import_tasks: check_installer_inputs.yml
 
+- name: "Secrets : admin (HPAM), RHSM seulement si la cible n'est pas enregistrée"
+  ansible.builtin.import_tasks: check_secrets.yml
+
 - name: "Aucun placeholder <<...>> non résolu"
   ansible.builtin.import_tasks: check_placeholders.yml
 

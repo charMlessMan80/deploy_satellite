@@ -97,6 +97,8 @@ l'emporte.
 
 Aucun secret dans le dépôt. Les mots de passe passent par `ansible-vault` (voir
 [inventory/group_vars/all/vault.yml.example](inventory/group_vars/all/vault.yml.example)) ;
-le `vault.yml` déchiffré est gitignoré. Le **certificat serveur** est un PFX déposé hors dépôt
+le `vault.yml` déchiffré est gitignoré. Le vault ne sert plus qu'à l'enregistrement RHSM d'un
+serveur non préparé. Le **mot de passe admin** vient de HPAM : l'installer reçoit un jetable
+aléatoire, le vrai est posé par l'API juste après. Le **certificat serveur** est un PFX déposé hors dépôt
 sur le seed (jamais dans Git, même chiffré) ; son mot de passe est lu dans HPAM au moment du
 déploiement et n'est jamais stocké.

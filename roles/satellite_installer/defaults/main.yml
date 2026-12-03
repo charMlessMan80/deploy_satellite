@@ -16,6 +16,9 @@ satellite_tuning: default
 # inconnue de l'installer Satellite. Ne pas changer sans cette preuve.
 satellite_enable_discovery_plugin: true
 
+# Compte administrateur initial créé par l'installer (option non passée : défaut « admin »).
+satellite_admin_login: admin
+
 # Chemins des certificats sur la cible, dérivés de certs_dest_dir. Role default (pas
 # group_vars/all) pour rester disponible quel que soit l'inventaire, conteneur inclus.
 satellite_server_cert: "{{ certs_dest_dir }}/server.crt"
@@ -59,4 +62,8 @@ _satellite_installer_site_args:
   - "--certs-server-cert {{ satellite_server_cert }}"
   - "--certs-server-key {{ satellite_server_key }}"
   - "--certs-server-ca-cert {{ satellite_ca_bundle }}"
-  - "--foreman-initial-admin-password {{ satellite_admin_password | quote }}"
+  # Mot de passe JETABLE, aléatoire, généré à l'exécution (jamais écrit ni affiché) : il
+  # passe en argument (visible dans `ps` le temps de l'installation) et finit dans le
+  # fichier de réponses (doc 6.19). Il est remplacé par le vrai mot de passe, lu dans HPAM et
+  # posé par l'API, juste après l'installation (tasks/admin_password.yml).
+  - "--foreman-initial-admin-password {{ _satellite_throwaway_admin_password | quote }}"

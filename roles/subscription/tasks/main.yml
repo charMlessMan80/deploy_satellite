@@ -29,6 +29,21 @@
   failed_when: false
   register: rhsm_identity
 
+# Serveur non préparé : les secrets RHSM doivent alors exister (le preflight le vérifie
+# aussi ; ce rôle peut être joué seul).
+- name: "Org ID et clé d'activation requis pour enregistrer"
+  ansible.builtin.assert:
+    that:
+      - (rhsm_org_id | default('') | string | length) > 0
+      - (rhsm_activation_key | default('') | string | length) > 0
+    fail_msg: >-
+      Cible non enregistrée : vault_rhsm_org_id et vault_rhsm_activation_key sont
+      obligatoires pour l'enregistrer au CDN.
+    quiet: true
+  when: rhsm_identity.rc != 0
+
+# À noter : subscription-manager ne lit la clé d'activation qu'en argument (visible dans
+# `ps` le temps de l'enregistrement) ; ce chemin ne sert que pour un serveur non préparé.
 - name: "Enregistrement au CDN Red Hat (activation key, si non enregistré)"
   ansible.builtin.command:
     cmd: >-

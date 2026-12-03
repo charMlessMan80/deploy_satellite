@@ -9,6 +9,8 @@
 # satellite_pfx_path: "/home/compte/certs/satellite/serveur.pfx"  # compte courant, 0600, dossier 0700
 # satellite_pfx_password_hpam_title: "titre complet et exact du secret"
 # satellite_pfx_password_hpam_folder: 'dossier\sous-dossier'
+# satellite_admin_password_hpam_title: "titre complet et exact du secret admin"
+# satellite_admin_password_hpam_folder: 'dossier\\sous-dossier'
 # satellite_initial_organization: "Organisation"       # libellé dérivé DÉFINITIF (affiché par le preflight)
 # satellite_initial_location: "Emplacement"
 # storage_device: "/dev/sdX"   # disque de données ENTIER et vierge (playbooks/storage.yml) — vérifier avec lsblk

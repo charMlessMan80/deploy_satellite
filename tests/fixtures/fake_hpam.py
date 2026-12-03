@@ -27,6 +27,7 @@ SECRETS = {
     "prefix": [{"Id": "105", "Title": "prefix-and-more"}],
     "empty-pass": [{"Id": "106", "Title": "empty-pass"}],
     "satellite-test-pfx": [{"Id": "107", "Title": "satellite-test-pfx"}],
+    "satellite-test-admin": [{"Id": "108", "Title": "satellite-test-admin"}],
 }
 DETAILS = {
     "101": {"Username": "svc-test", "Password": "FAKE-HPAM-SECRET-101"},
@@ -34,6 +35,8 @@ DETAILS = {
     "106": {"Username": "svc-test", "Password": ""},
     # Mot de passe FACTICE des PFX de test : identique à TEST_PFX_PASSWORD (gen_test_certs.sh).
     "107": {"Username": "", "Password": "test-pfx-password"},
+    # Mot de passe admin Satellite FACTICE (faux Foreman : tests/fixtures/fake_foreman.py).
+    "108": {"Username": "admin", "Password": "Fake-Real-Admin-108"},
 }
 
 

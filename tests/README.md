@@ -102,6 +102,9 @@ sautés. Le tableau dit explicitement ce qui est couvert.
 | `--noop` systématique avant le run | oui (dry-run journalisé) | — | — |
 | idempotence (garde sur answers) | oui (answers présent → non relancé) | — | — |
 | échec bloquant | — | oui (stub rc=1 → arrêt) | — |
+| mot de passe admin : jetable (40 car.) à l'installer, réel (HPAM) posé par `PUT /api/users/:id`, vérifié par connexion | oui (faux Foreman HTTPS) | oui (mot de passe admin inconnu → aucun PUT, message) | Vraie API 6.19 : `current_password` à confirmer sur la VM. |
+| aucun mot de passe (réel ni jetable) en sortie `-vvv` | oui | — | — |
+| `satellite-answers.yaml` en 0600 root (bloquant) | oui | oui (0644, absent) | — |
 | installation RÉELLE | non | — | **Non couvert** : le vrai satellite-installer exige le paquet `satellite`, absent du conteneur (repos Satellite du CDN uniquement). Seule la ligne construite est vérifiable hors ligne. |
 
 ### Rôle `post_checks`

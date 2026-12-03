@@ -34,7 +34,8 @@ ad_dc_ntp_servers: []
 certs_dest_dir: /root/certs
 
 # Org ID du compte Red Hat pour l'enregistrement RHSM. Commun aux deux environnements
-# (même compte). Depuis le vault : jamais en clair dans le dépôt.
+# (même compte). Depuis le vault : jamais en clair dans le dépôt. Utilisé SEULEMENT si la
+# cible n'est pas déjà enregistrée (le preflight ne l'exige que dans ce cas).
 rhsm_org_id: "{{ vault_rhsm_org_id }}"
 
 # Patcher le système avant l'installation. TRUE par défaut : un Satellite ne s'installe
@@ -52,8 +53,6 @@ hpam_base_url_prod: ""
 hpam_api_key_service_url: ""
 hpam_run_as_domain: ""
 
-# Mot de passe admin initial du Satellite (--foreman-initial-admin-password). Depuis le vault.
-satellite_admin_password: "{{ vault_satellite_admin_password }}"
 
 # Répertoire des scénarios de l'installer. Var commune : preflight y cherche les marqueurs
 # d'un run RÉEL pour refuser une cible non vierge, satellite_installer pour sa garde.

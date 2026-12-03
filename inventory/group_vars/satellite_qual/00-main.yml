@@ -30,6 +30,11 @@ satellite_pfx_path: ""
 satellite_pfx_password_hpam_title: ""
 satellite_pfx_password_hpam_folder: ""
 
+# Secret HPAM du mot de passe de l'administrateur Satellite (titre COMPLET exact, dossier).
+# L'installer reçoit un mot de passe jetable ; celui-ci est posé par l'API juste après.
+satellite_admin_password_hpam_title: ""
+satellite_admin_password_hpam_folder: ""
+
 # Seed ansible-core attendu : le preflight compare `hostname -f` du nœud de contrôle à
 # cette valeur et refuse de tourner depuis le mauvais seed.
 expected_seed: ""
@@ -54,5 +59,6 @@ storage_pgsql_size_gib: 50
 pulp_min_size_gb: 280
 pgsql_min_size_gb: 48
 
+# Utilisée SEULEMENT si la cible n'est pas déjà enregistrée au CDN.
 # Activation key RHSM propre à la qualification (manifest dédié). Depuis le vault per-env.
 rhsm_activation_key: "{{ vault_rhsm_activation_key }}"

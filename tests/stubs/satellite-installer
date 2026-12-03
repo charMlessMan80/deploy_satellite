@@ -13,6 +13,16 @@ printf '%s satellite-installer %s\n' "$(date -Is)" "$(printf '%q ' "$@")" >> "${
 # Faux rapport de dry-run, sans secret.
 [[ "$*" == *"--noop"* ]] && echo "[noop] simulation : aucune modification appliquée."
 
+# Run réel : comme le vrai installer, le mot de passe initial devient celui de l'admin. On
+# le transmet au faux Foreman (tests/fixtures/fake_foreman.py) par un fichier de contrôle.
+if [[ "$*" != *"--noop"* ]]; then
+  prev=""
+  for a in "$@"; do
+    [[ "${prev}" == "--foreman-initial-admin-password" ]] && printf '%s' "${a}" > "${here}/.foreman_admin_password"
+    prev="${a}"
+  done
+fi
+
 rc=0
 [[ -f "${here}/.si_rc" ]] && rc="$(cat "${here}/.si_rc")"
 exit "${rc}"

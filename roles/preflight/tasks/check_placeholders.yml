@@ -33,6 +33,7 @@
 # On boucle sur les NOMS (pas un dict {clé: valeur}) et on lit la valeur via lookup('vars')
 # DANS l'assertion : ainsi la valeur n'apparaît ni dans l'item de boucle ni dans le fail_msg
 # — un secret réel ne fuite jamais dans les logs, seul son nom est affiché.
+# Secrets RHSM : seulement si la cible n'est PAS déjà enregistrée (check_secrets).
 - name: "Aucun placeholder non résolu dans les secrets (vault)"
   ansible.builtin.assert:
     that: "'<<' not in (lookup('vars', item) | string) and '>>' not in (lookup('vars', item) | string)"
@@ -42,8 +43,8 @@
     success_msg: "{{ item }} résolu."
     quiet: true
   loop:
-    - satellite_admin_password
     - rhsm_org_id
     - rhsm_activation_key
   loop_control:
     label: "{{ item }}"
+  when: not (_preflight_rhsm_registered | default(false) | bool)

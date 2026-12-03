@@ -102,10 +102,11 @@ assert_fail "check_placeholders refuse un placeholder non résolu" \
   "placeholder non résolu" \
   -i "${CONTAINER}" -e ansible_connection=local -e "satellite_initial_organization=<<X>>"
 
-# c-bis) check_placeholders couvre AUSSI les secrets du vault (satellite_admin_password)
+# c-bis) check_placeholders couvre AUSSI les secrets du vault (RHSM, cible non enregistrée)
+#        sans afficher leur valeur. (Le mot de passe admin ne vient plus du vault : HPAM.)
 assert_fail "check_placeholders refuse un secret vault non résolu" \
-  "Secret « satellite_admin_password » contient un placeholder" \
-  -i "${CONTAINER}" -e ansible_connection=local -e "satellite_admin_password=<<X>>"
+  "Secret « rhsm_activation_key » contient un placeholder" \
+  -i "${CONTAINER}" -e ansible_connection=local -e "rhsm_activation_key=<<X>>"
 
 # d) check_certificate : PFX (PKI factice de tests/gen_test_certs.sh)
 pfx_case() {  # desc  motif  répertoire-de-tests/certs  [args]
@@ -242,6 +243,21 @@ untrust_test_root >/dev/null
 assert_fail "check_certificate : racine absente du magasin de la cible" "n'est pas une ancre active" \
   -i "${CONTAINER}" -e ansible_connection=local
 trust_test_root >/dev/null
+
+# k) Secrets (check_secrets) : admin lu dans HPAM dès le preflight ; RHSM conditionnel.
+assert_fail "check_secrets : secret admin introuvable dans HPAM" "0 secret(s) de titre exactement égal" \
+  -i "${CONTAINER}" -e ansible_connection=local -e satellite_admin_password_hpam_title=nothing-here
+assert_fail "check_secrets : cible NON enregistrée sans clé d'activation" "La cible n'est PAS enregistrée" \
+  -i "${CONTAINER}" -e ansible_connection=local -e "rhsm_activation_key=''"
+echo 0 > tests/stubs/.sm_identity_rc   # cible déjà enregistrée (préparation du serveur)
+out="$(ansible-playbook "${PROBE}" -e "${VM_FACTS}" -i "${CONTAINER}" -e ansible_connection=local \
+  -e "rhsm_activation_key=''" -e "rhsm_org_id=''" 2>&1)"; rc=$?
+rm -f tests/stubs/.sm_identity_rc
+if [[ ${rc} -eq 0 ]] && grep -qF "aucune clé d'activation requise" <<<"${out}"; then
+  echo "OK  (succès attendu) : cible déjà enregistrée -> ni org ID ni clé d'activation exigés"
+else
+  echo "KO  : cible enregistrée mais secrets RHSM exigés (rc=${rc})" >&2; fails=$((fails + 1))
+fi
 
 # Référence : en simulate, tout ce qui est couvrable passe
 assert_pass "preflight passe en simulate (happy path)" \

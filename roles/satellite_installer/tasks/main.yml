@@ -69,9 +69,18 @@
       VM neuve (Kickstart) plutôt que de relancer. Lis /var/log/foreman-installer/satellite.log.
     quiet: true
 
+# Mot de passe admin JETABLE (40 caractères aléatoires, /dev/null : jamais stocké). Le vrai
+# mot de passe ne passe JAMAIS par la ligne de commande : il est posé par l'API ensuite.
+- name: "Mot de passe admin jetable pour l'installer"
+  ansible.builtin.set_fact:
+    _satellite_throwaway_admin_password: "{{ lookup('password', '/dev/null length=40 chars=ascii_letters,digits') }}"
+  no_log: true
+  when: not _installer_done
+
 - name: "Ligne satellite-installer (source unique noop + run)"
   ansible.builtin.set_fact:
     _installer_cmd: "satellite-installer {{ satellite_installer_args | join(' ') }}"
+  no_log: true   # contient le mot de passe jetable
   when: not _installer_done
 
 - name: "Dry-run satellite-installer (--noop, systématique)"
@@ -98,3 +107,25 @@
   register: installer_run
   no_log: true
   when: not _installer_done
+
+# Fichier de réponses : il contient le mot de passe JETABLE (doc : les options de la ligne
+# de commande y sont enregistrées) et d'autres secrets internes. 0600 root exigé.
+- name: "Fichier de réponses de l'installer"
+  ansible.builtin.stat:
+    path: "{{ installer_scenarios_dir }}/satellite-answers.yaml"
+  register: _installer_answers
+
+- name: "Le fichier de réponses doit être en 0600 root"
+  ansible.builtin.assert:
+    that:
+      - _installer_answers.stat.exists
+      - _installer_answers.stat.pw_name == 'root'
+      - _installer_answers.stat.mode == '0600'
+    fail_msg: >-
+      {{ installer_scenarios_dir }}/satellite-answers.yaml :
+      {{ ((_installer_answers.stat.pw_name | default('?')) ~ ' ' ~ (_installer_answers.stat.mode | default('?')))
+         if _installer_answers.stat.exists else 'absent' }}, attendu root 0600 (il contient des secrets).
+    quiet: true
+
+- name: "Mot de passe admin réel (HPAM) posé par l'API"
+  ansible.builtin.import_tasks: admin_password.yml

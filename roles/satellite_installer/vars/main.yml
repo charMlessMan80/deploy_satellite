@@ -4,3 +4,8 @@
 _installer_env: >-
   {{ {'PATH': stubs_dir ~ ':' ~ (ansible_env.PATH | default('/usr/bin:/usr/sbin:/bin:/sbin'))}
      if (simulate | bool) else {} }}
+
+# API du Satellite, appelée DEPUIS la cible (elle fait confiance à sa propre chaîne : racine
+# vérifiée par le preflight). Var de rôle : aucun inventaire ne peut la détourner ; seul le
+# harnais la remplace en ligne de commande (-e) par un faux Foreman local.
+_satellite_api: "https://{{ satellite_fqdn }}"

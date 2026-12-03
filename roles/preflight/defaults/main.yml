@@ -11,6 +11,8 @@ preflight_required_site_vars:
   - satellite_pfx_path
   - satellite_pfx_password_hpam_title
   - satellite_pfx_password_hpam_folder
+  - satellite_admin_password_hpam_title
+  - satellite_admin_password_hpam_folder
   - satellite_initial_organization
   - satellite_initial_location
   - hpam_api_key_service_url

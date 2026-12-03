@@ -1,4 +1,5 @@
 ---
 # Vault QUALIFICATION — copier en vault.yml (gitignoré) dans ce même dossier, puis chiffrer.
 # Clé d'activation propre à la qualif : manifest dédié, distinct de la production.
+# Seulement si la cible n'est pas déjà enregistrée au CDN (sinon inutile).
 vault_rhsm_activation_key: "<<QUAL_ACTIVATION_KEY>>"

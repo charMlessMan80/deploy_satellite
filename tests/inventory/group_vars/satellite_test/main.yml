@@ -60,9 +60,10 @@ manage_os_updates: false
 # Verrouillé hors satellite_test par le rôle satellite_installer.
 satellite_package_install: false
 
-# Mot de passe admin factice (installer stubé) et répertoire de scénarios écrivable : les
-# suites y posent de faux marqueurs (.installed, last_scenario.yaml, satellite-answers.yaml).
-satellite_admin_password: "test-admin-pw"
+# Secret admin dans le faux HPAM ; répertoire de scénarios écrivable : les suites y posent
+# de faux marqueurs (.installed, last_scenario.yaml) et le satellite-answers.yaml.
+satellite_admin_password_hpam_title: satellite-test-admin
+satellite_admin_password_hpam_folder: 'Test\Folder'
 installer_scenarios_dir: /tmp/satellite-scenarios-test
 
 # HPAM : faux serveur HTTPS local (tests/fixtures/fake_hpam.py), certificat signé par une

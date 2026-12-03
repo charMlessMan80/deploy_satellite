@@ -116,7 +116,8 @@ l'ordre, les étapes ci-dessous — chacune **non couverte hors ligne**.
 
 ### 2c. `subscription` — exige le réseau CDN (jamais testé réel)
 
-- Enregistrement CDN. 🔎 `subscription-manager identity` → org attendu.
+- Enregistrement CDN : normalement **déjà fait** par la préparation du serveur → sauté, aucune
+  clé d'activation requise. 🔎 `subscription-manager identity` → org attendu.
 - 🧩 **Les 4 repos exacts** activés — les noms changent selon la version :
   🔎 `subscription-manager repos --list-enabled` doit lister exactement
   `rhel-9-for-x86_64-baseos-rpms`, `...-appstream-rpms`, `satellite-6.19-for-rhel-9-x86_64-rpms`,
@@ -146,6 +147,12 @@ l'ordre, les étapes ci-dessous — chacune **non couverte hors ligne**.
   `--certs-server-cert/-key/-ca-cert`,
   `--foreman-proxy-plugin-remote-execution-script-mode pull-mqtt` (tous présents dans la doc
   6.19, source AsciiDoc ; à voir dans `--full-help`).
+- **Mot de passe admin** : l'installer reçoit un mot de passe **jetable** aléatoire ; juste
+  après, le vrai (HPAM, `satellite_admin_password_hpam_*`) est posé par l'API
+  (`PUT /api/users/:id`), puis vérifié : le vrai ouvre une session, le jetable est refusé.
+  🧩 confirmer sur la VM que l'API 6.19 accepte `user[current_password]` (code Foreman
+  3.18 ; pas de doc 6.19 lue). 🔎 `stat -c '%U %a' /etc/foreman-installer/scenarios.d/satellite-answers.yaml`
+  → `root 600` (contrôlé, bloquant).
 - ⚠️ **À partir d'ici, la VM n'est plus vierge** : `last_scenario.yaml` (dès le début du run
   réel) puis `.installed` (run réussi) existent dans `/etc/foreman-installer/scenarios.d/`.
   🧩 Confirmer ces deux marqueurs sur la VM : `ls -la /etc/foreman-installer/scenarios.d/`

@@ -102,6 +102,13 @@ open(sys.argv[4], "wb").write(pfx.replace(a, b))
 mkdir -p "${CERT_ROOT}/garbage"
 echo "ceci n'est pas un PKCS#12" > "${CERT_ROOT}/garbage/server.pfx"
 
+# ── Faux Foreman (API du Satellite) : certificat pour localhost signé par l'intermédiaire
+# de test → vérifié par la racine de test installée dans le magasin du conteneur.
+leaf foreman "DNS:localhost,IP:127.0.0.1" "localhost"
+mkdir -p "${CERT_ROOT}/foreman"
+cat "${work}/foreman.crt" "${work}/inter.crt" > "${CERT_ROOT}/foreman/chain.crt"
+cp "${work}/foreman.key" "${CERT_ROOT}/foreman/server.key"
+
 # ── Faux serveur HPAM ────────────────────────────────────────────────────────────────────
 d="${CERT_ROOT}/hpam"; mkdir -p "${d}"
 openssl req -x509 -newkey rsa:2048 -nodes -days 3650 -keyout "${work}/hca.key" \
