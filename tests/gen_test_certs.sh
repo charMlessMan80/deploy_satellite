@@ -38,5 +38,21 @@ gen_one() {
   echo "Généré : ${dir} (CN/SAN=${fqdn})"
 }
 
+# Faux serveur HPAM : AC dédiée (ca.crt) + certificat serveur pour localhost/127.0.0.1.
+gen_hpam() {
+  local dir="${CERT_ROOT}/hpam"
+  mkdir -p "${dir}"
+  openssl req -x509 -newkey rsa:2048 -nodes -days 3650 \
+    -keyout "${dir}/ca.key" -out "${dir}/ca.crt" -subj "/CN=Test HPAM CA" >/dev/null 2>&1
+  openssl req -newkey rsa:2048 -nodes -keyout "${dir}/server.key" -out "${dir}/server.csr" \
+    -subj "/CN=localhost" -addext "subjectAltName=DNS:localhost,IP:127.0.0.1" >/dev/null 2>&1
+  openssl x509 -req -in "${dir}/server.csr" -CA "${dir}/ca.crt" -CAkey "${dir}/ca.key" \
+    -CAcreateserial -days 3650 -copy_extensions copy -out "${dir}/server.crt" >/dev/null 2>&1
+  rm -f "${dir}/server.csr" "${dir}/ca.key" "${dir}/ca.srl"
+  chmod 600 "${dir}/server.key"
+  echo "Généré : ${dir} (faux HPAM, localhost)"
+}
+
 gen_one "${CERT_ROOT}/test"  "test-satellite.invalid"
 gen_one "${CERT_ROOT}/wrong" "wrong-satellite.invalid"
+gen_hpam

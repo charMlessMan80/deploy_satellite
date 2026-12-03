@@ -30,9 +30,10 @@ FROM quay.io/almalinuxorg/almalinux:9
 # ansible-core : 2.14.x d'AppStream (version du seed).
 # openssl     : génération des certificats/PFX de test, lecture CN/SAN.
 # iproute     : `ss` (post_checks).
+# python3-gssapi : requis par uri/use_gssapi (rôle hpam_read), comme sur le seed.
 # procps-ng, hostname, findutils, diffutils : utilitaires appelés par les suites.
-RUN dnf -y install --nodocs ansible-core python3 openssl iproute procps-ng hostname \
-      findutils diffutils \
+RUN dnf -y install --nodocs ansible-core python3 python3-gssapi openssl iproute procps-ng \
+      hostname findutils diffutils \
     && dnf clean all
 
 RUN ansible --version | head -1 | grep -q 'core 2\.14\.' \

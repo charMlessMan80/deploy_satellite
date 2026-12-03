@@ -56,6 +56,16 @@ satellite_package_install: false
 satellite_admin_password: "test-admin-pw"
 installer_scenarios_dir: /tmp/satellite-scenarios-test
 
+# HPAM : faux serveur HTTPS local (tests/fixtures/fake_hpam.py), certificat signé par une
+# AC de test que le magasin système du conteneur ne connaît PAS : sans hpam_ca_path, la
+# vérification TLS doit échouer (preuve qu'elle est active).
+hpam_environment_code: "Q"
+hpam_base_url_qa: "https://localhost:18443/api/public/v3"
+hpam_base_url_prod: "https://localhost:18443/api/public/v3"
+hpam_api_key_service_url: "https://localhost:18443/apikey"
+hpam_run_as_domain: "TEST.INVALID"
+hpam_ca_path: "{{ inventory_dir }}/../certs/hpam/ca.crt"
+
 # Miroir des vars communes de group_vars/all que le conteneur doit voir (le gardien de
 # symétrie vérifie all/ ⊆ ce double). Valeur neutre : le conteneur n'utilise pas le SSH.
 ansible_ssh_common_args: ""

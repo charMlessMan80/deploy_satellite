@@ -7,6 +7,10 @@
 # pour une mauvaise raison.
 env_name: prod
 
+# Instance HPAM qui détient les secrets de cet environnement (Q ou P). À VÉRIFIER : les
+# secrets Satellite de production sont-ils bien dans l'instance HPAM de production ?
+hpam_environment_code: "P"
+
 # FQDN de l'environnement — doit correspondre à l'hôte de inventory/prod.yml et au CN/SAN
 # du certificat. Source de vérité unique.
 satellite_fqdn: "<<satellite.example.com>>"

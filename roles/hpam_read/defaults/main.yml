@@ -1,0 +1,26 @@
+---
+# ── Entrées par appel (passées en vars: par l'appelant) ─────────────────────────────────
+# hpam_read_secret_title : titre COMPLET et exact du secret. Obligatoire, aucun défaut.
+# hpam_read_folder_path  : chemin du dossier Secrets Safe. Obligatoire, aucun défaut.
+# hpam_read_purpose      : libellé lisible de l'usage (messages d'erreur), sans secret.
+hpam_read_purpose: "secret HPAM"
+
+# ── Connexion (valeurs du site dans group_vars, hors dépôt) ─────────────────────────────
+# Identité de l'opérateur, résolue SUR LE NŒUD DE CONTRÔLE : un lookup est toujours évalué
+# localement. Doit correspondre au principal Kerberos utilisé par use_gssapi.
+hpam_operator: "{{ lookup('ansible.builtin.pipe', 'id -un') }}"
+
+# Mot de passe « runas » optionnel. Vide = non transmis. S'il est requis, il vient du vault
+# (jamais en clair dans group_vars).
+hpam_run_as_password: ""
+
+# Fichier de l'AC à utiliser pour vérifier HPAM et le service de clé d'API. Vide = magasin
+# de confiance système du nœud de contrôle. La vérification TLS n'est JAMAIS désactivable :
+# il n'existe volontairement aucune variable pour passer validate_certs à false.
+hpam_ca_path: ""
+
+# URL de base selon l'instance HPAM de l'environnement (Q = qualif, P = production), comme
+# dans rhel_post_install. Code inconnu → chaîne vide → l'assertion d'entrée échoue.
+_hpam_base_url: >-
+  {{ (hpam_base_url_qa | default('')) if (hpam_environment_code | default('')) == 'Q'
+     else ((hpam_base_url_prod | default('')) if (hpam_environment_code | default('')) == 'P' else '') }}

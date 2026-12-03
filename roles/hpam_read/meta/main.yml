@@ -1,0 +1,16 @@
+---
+galaxy_info:
+  role_name: hpam_read
+  namespace: satellite_deploy
+  author: satellite-deploy
+  description: >-
+    Lit un secret dans BeyondTrust Password Safe (HPAM) depuis le nœud de contrôle, par
+    Kerberos (GSSAPI). Correspondance exacte du titre, échec explicite si zéro ou plusieurs
+    résultats, certificats TLS toujours vérifiés. Résultat en fact no_log.
+  license: MIT
+  min_ansible_version: "2.14"
+  platforms:
+    - name: EL
+      versions:
+        - "9"
+dependencies: []

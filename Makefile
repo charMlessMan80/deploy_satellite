@@ -40,6 +40,10 @@ test-installer: ## Ligne satellite-installer (prod+qual), idempotence, échec bl
 test-post-checks: ## Santé/services bloquants du rôle post_checks
 	@$(RUN_IN_CONTAINER) tests/test_post_checks.sh
 
+.PHONY: test-hpam
+test-hpam: ## Rôle hpam_read contre un faux serveur HPAM (HTTPS local)
+	@$(RUN_IN_CONTAINER) tests/test_hpam_read.sh
+
 .PHONY: test-blocking
 test-blocking: ## Preuve que preflight en pre_tasks bloque la section roles:
 	@$(RUN_IN_CONTAINER) tests/test_pretask_blocking.sh

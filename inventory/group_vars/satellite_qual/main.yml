@@ -3,6 +3,10 @@
 # d'abord, la prod ensuite.
 env_name: qual
 
+# Instance HPAM qui détient les secrets de cet environnement (Q ou P). À VÉRIFIER : les
+# secrets Satellite de qualification sont-ils dans l'instance HPAM de qualification ?
+hpam_environment_code: "Q"
+
 # FQDN de l'environnement — CN distinct de la prod (PKI d'entreprise). Doit correspondre
 # à l'hôte de inventory/qual.yml et au CN/SAN du certificat.
 satellite_fqdn: "<<satellite-qual.example.com>>"

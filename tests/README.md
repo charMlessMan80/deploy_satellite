@@ -59,6 +59,20 @@ sautés. Le tableau dit explicitement ce qui est couvert.
 | `dnf update` (`*` latest) | non | — | **Non couvert** : mise à jour réelle, gardée par `manage_os_updates` (false sur le conteneur sans repos, verrouillé hors harnais). |
 | reboot conditionnel | non | — | **Non couvert** : `needs-restarting` + `reboot`, gardés par `manage_os_updates`. |
 
+### Rôle `hpam_read` (faux serveur HPAM HTTPS, `tests/fixtures/fake_hpam.py`)
+
+| Cas | Testé positif | Testé négatif | Non couvert — pourquoi |
+|---|:---:|:---:|---|
+| réponse en liste / en objet seul | oui | — | — |
+| secret, clé d'API, cookie absents de la sortie `-vvv` | oui | — | — |
+| déconnexion (succès et échec) | oui | — | — |
+| dossier avec antislash encodé (piège d'échappement 2.14) | oui | — | — |
+| titre exact : ambigu (2), préfixe seul (0), inconnu (0) | — | oui | — |
+| mot de passe vide | — | oui | — |
+| vérification TLS active (AC non fournie → refus, cause affichée) | — | oui | — |
+| paramètres manquants (titre, code d'environnement) | — | oui | — |
+| Kerberos réel (`use_gssapi`), vraie API BeyondTrust | non | — | **Non couvert** : le faux serveur ne demande pas `Negotiate`. Noms de champs (`Title`, `Id`, `Password`) repris de rhel_post_install, à confirmer contre le vrai HPAM. |
+
 ### Rôle `satellite_installer`
 
 | Tâche | Testé positif | Testé négatif | Non couvert — pourquoi |

@@ -36,6 +36,14 @@ rhsm_org_id: "{{ vault_rhsm_org_id }}"
 # → Défaut défini en role default (roles/subscription/defaults) pour être disponible
 #   quel que soit l'inventaire ; ici, rien.
 
+# HPAM (BeyondTrust Password Safe), lu depuis le nœud de contrôle par le rôle hpam_read.
+# Mêmes noms que dans rhel_post_install. Vides ici : valeurs du site hors du dépôt public.
+# L'instance (qualif ou prod) est choisie par hpam_environment_code, défini par environnement.
+hpam_base_url_qa: ""
+hpam_base_url_prod: ""
+hpam_api_key_service_url: ""
+hpam_run_as_domain: ""
+
 # Mot de passe admin initial du Satellite (--foreman-initial-admin-password). Depuis le vault.
 satellite_admin_password: "{{ vault_satellite_admin_password }}"
 

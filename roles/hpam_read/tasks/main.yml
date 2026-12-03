@@ -1,0 +1,221 @@
+---
+# Lecture d'un secret dans BeyondTrust Password Safe (HPAM). Copie corrigée de
+# rhel_post_install/tasks/hpam-read.yml :
+#   - correspondance EXACTE du titre (filtrée ici, quel que soit le comportement de l'API) ;
+#   - ÉCHEC explicite s'il y a zéro ou plusieurs secrets de ce titre (plus de « premier
+#     résultat » pris en silence) ;
+#   - certificats TLS toujours vérifiés (validate_certs: true, AC via hpam_ca_path) ;
+#   - le rôle n'a PAS de mode « retourne null » : toute anomalie fait ÉCHOUER le play.
+#
+# Appel (depuis n'importe quel play ; tout s'exécute sur le nœud de contrôle) :
+#   - ansible.builtin.include_role:
+#       name: hpam_read
+#     vars:
+#       hpam_read_secret_title: "{{ ... }}"
+#       hpam_read_folder_path: "{{ ... }}"
+#       hpam_read_purpose: "mot de passe du PFX"
+# Retour : fact hpam_read_result = {username, password, secret_id}, à consommer en no_log.
+#
+# Prérequis sur le nœud de contrôle : python3-gssapi et un ticket Kerberos valide (kinit).
+
+- name: "HPAM : lecture sur le nœud de contrôle"
+  delegate_to: localhost
+  become: false
+  block:
+    # Efface le résultat d'un appel précédent : un appel qui échoue s'arrête net, mais on ne
+    # veut pas qu'un ancien secret reste lisible sous ce nom pendant le nouvel appel.
+    - name: "HPAM : réinitialisation du résultat"
+      ansible.builtin.set_fact:
+        hpam_read_result: null
+
+    - name: "HPAM : paramètres obligatoires"
+      ansible.builtin.assert:
+        that:
+          - (hpam_read_secret_title | default('') | string | length) > 0
+          - (hpam_read_folder_path | default('') | string | length) > 0
+          - hpam_environment_code | default('') in ['Q', 'P']
+          - (_hpam_base_url | length) > 0
+          - (hpam_api_key_service_url | default('') | length) > 0
+          - (hpam_run_as_domain | default('') | length) > 0
+        fail_msg: >-
+          HPAM ({{ hpam_read_purpose }}) : paramètre manquant. Requis : titre exact du secret,
+          dossier, hpam_environment_code (Q ou P), URL de base HPAM de cet environnement,
+          hpam_api_key_service_url, hpam_run_as_domain. Renseigne-les dans les variables du
+          site (hors dépôt).
+        quiet: true
+
+    - name: "HPAM : clé d'API de l'opérateur (Kerberos)"
+      ansible.builtin.uri:
+        url: "{{ hpam_api_key_service_url }}/API_{{ hpam_operator }}"
+        method: GET
+        use_gssapi: true
+        validate_certs: true
+        ca_path: "{{ hpam_ca_path if (hpam_ca_path | length) > 0 else omit }}"
+        return_content: true
+      register: _hpam_api_key
+      # no_log masque la réponse (clé d'API) ; failed_when: false pour que l'assertion
+      # suivante affiche la CAUSE d'un échec (TLS, 401…) via msg/status, qui ne contiennent
+      # aucun secret — sinon un certificat refusé ne se verrait que comme « hidden ».
+      failed_when: false
+      no_log: true
+
+    - name: "HPAM : la clé d'API doit être présente"
+      ansible.builtin.assert:
+        that:
+          - (_hpam_api_key.status | default(-1)) == 200
+          - _hpam_api_key.json is defined
+          - _hpam_api_key.json.Value is defined
+          - (_hpam_api_key.json.Value | string | length) > 0
+        fail_msg: >-
+          HPAM ({{ hpam_read_purpose }}) : clé d'API non obtenue pour {{ hpam_operator }}
+          (statut {{ _hpam_api_key.status | default('?') }} : {{ _hpam_api_key.msg | default('') }}).
+          Erreur de certificat → fournis l'AC via hpam_ca_path, ne désactive JAMAIS la
+          vérification. 401 → ticket Kerberos (kinit) ?
+        quiet: true
+
+    - name: "HPAM : en-tête d'authentification"
+      ansible.builtin.set_fact:
+        _hpam_auth_header: >-
+          {{ 'PS-Auth key=' ~ _hpam_api_key.json.Value ~ '; runas=' ~ hpam_operator ~ '@'
+             ~ hpam_run_as_domain ~ ';'
+             ~ ((' pwd=[' ~ hpam_run_as_password ~ '];') if (hpam_run_as_password | length) > 0 else '') }}
+      no_log: true
+
+    # Tout ce qui suit la connexion est dans un bloc : la section always garantit la
+    # déconnexion, même en cas d'échec.
+    - name: "HPAM : session authentifiée"
+      block:
+        - name: "HPAM : connexion"
+          ansible.builtin.uri:
+            url: "{{ _hpam_base_url }}/Auth/SignAppin"
+            method: POST
+            headers:
+              Authorization: "{{ _hpam_auth_header }}"
+            validate_certs: true
+            ca_path: "{{ hpam_ca_path if (hpam_ca_path | length) > 0 else omit }}"
+            status_code: [200, 201]
+          register: _hpam_signin
+          failed_when: false   # cause affichée par l'assertion suivante (msg/status sans secret)
+          no_log: true
+
+        - name: "HPAM : la connexion doit être acceptée"
+          ansible.builtin.assert:
+            that:
+              - (_hpam_signin.status | default(-1)) in [200, 201]
+              - _hpam_signin.json is defined
+              - _hpam_signin.json.UserId is defined
+              - (_hpam_signin.json.UserId | string | length) > 0
+            fail_msg: >-
+              HPAM ({{ hpam_read_purpose }}) : connexion refusée (statut
+              {{ _hpam_signin.status | default('?') }} : {{ _hpam_signin.msg | default('') }}).
+            quiet: true
+
+        - name: "HPAM : recherche du secret par titre et dossier"
+          ansible.builtin.uri:
+            url: >-
+              {{ _hpam_base_url }}/Secrets-Safe/Secrets?Title={{ hpam_read_secret_title | urlencode
+              }}&Path={{ hpam_read_folder_path | urlencode }}
+            method: GET
+            headers:
+              Authorization: "{{ _hpam_auth_header }}"
+              Cookie: "{{ _hpam_signin.cookies_string }}"
+            validate_certs: true
+            ca_path: "{{ hpam_ca_path if (hpam_ca_path | length) > 0 else omit }}"
+            return_content: true
+          register: _hpam_search
+          failed_when: false   # cause affichée par l'assertion suivante (msg/status sans secret)
+          no_log: true
+
+        - name: "HPAM : la recherche doit aboutir"
+          ansible.builtin.assert:
+            that: (_hpam_search.status | default(-1)) == 200
+            fail_msg: >-
+              HPAM ({{ hpam_read_purpose }}) : recherche en échec (statut
+              {{ _hpam_search.status | default('?') }} : {{ _hpam_search.msg | default('') }}).
+            quiet: true
+
+        # L'API peut renvoyer une liste ou un objet seul (`is mapping` et non `is sequence` :
+        # pour Jinja, un dict est aussi une séquence). On ne garde que les titres EXACTEMENT
+        # égaux : la sémantique du filtre Title côté API (exact ou préfixe) n'est pas
+        # documentée, on ne s'y fie pas. On ne conserve que les Id (rien de sensible).
+        - name: "HPAM : secrets dont le titre correspond exactement"
+          ansible.builtin.set_fact:
+            _hpam_match_ids: >-
+              {{ (([_hpam_search.json] if (_hpam_search.json | default([])) is mapping
+                   else (_hpam_search.json | default([]))))
+                 | selectattr('Title', 'defined')
+                 | selectattr('Title', 'equalto', hpam_read_secret_title)
+                 | map(attribute='Id') | list }}
+          no_log: true
+
+        - name: "HPAM : exactement un secret doit correspondre"
+          ansible.builtin.assert:
+            that: _hpam_match_ids | length == 1
+            fail_msg: >-
+              HPAM ({{ hpam_read_purpose }}) : {{ _hpam_match_ids | length }} secret(s) de titre
+              exactement égal à celui demandé dans le dossier demandé (attendu : 1).
+              {{ 'Vérifie le titre complet (pas un préfixe) et le dossier.'
+                 if (_hpam_match_ids | length) == 0
+                 else 'Titre ambigu : Id ' ~ (_hpam_match_ids | join(', ')) ~ '. Lève l’ambiguïté dans HPAM.' }}
+            quiet: true
+
+        - name: "HPAM : détail du secret"
+          ansible.builtin.uri:
+            url: "{{ _hpam_base_url }}/Secrets-Safe/secrets/{{ _hpam_match_ids[0] }}"
+            method: GET
+            headers:
+              Authorization: "{{ _hpam_auth_header }}"
+              Cookie: "{{ _hpam_signin.cookies_string }}"
+            validate_certs: true
+            ca_path: "{{ hpam_ca_path if (hpam_ca_path | length) > 0 else omit }}"
+            return_content: true
+          register: _hpam_details
+          failed_when: false   # cause affichée par l'assertion suivante (msg/status sans secret)
+          no_log: true
+
+        - name: "HPAM : le mot de passe doit être présent"
+          ansible.builtin.assert:
+            that:
+              - (_hpam_details.status | default(-1)) == 200
+              - _hpam_details.json is defined
+              - _hpam_details.json.Password is defined
+              - (_hpam_details.json.Password | string | length) > 0
+            fail_msg: >-
+              HPAM ({{ hpam_read_purpose }}) : secret trouvé mais mot de passe vide ou illisible
+              (statut {{ _hpam_details.status | default('?') }} : {{ _hpam_details.msg | default('') }}).
+            quiet: true
+
+        - name: "HPAM : résultat"
+          ansible.builtin.set_fact:
+            hpam_read_result:
+              username: "{{ _hpam_details.json.Username | default('') }}"
+              password: "{{ _hpam_details.json.Password }}"
+              secret_id: "{{ _hpam_match_ids[0] }}"
+          no_log: true
+
+      always:
+        - name: "HPAM : déconnexion"
+          ansible.builtin.uri:
+            url: "{{ _hpam_base_url }}/Auth/Signout"
+            method: POST
+            headers:
+              Authorization: "{{ _hpam_auth_header }}"
+              Cookie: "{{ _hpam_signin.cookies_string }}"
+            validate_certs: true
+            ca_path: "{{ hpam_ca_path if (hpam_ca_path | length) > 0 else omit }}"
+            status_code: [200, 204]
+          when:
+            - _hpam_signin.cookies_string is defined
+            - (_hpam_signin.cookies_string | length) > 0
+          failed_when: false
+          no_log: true
+
+        # Les intermédiaires (clé d'API, en-tête, réponses) ne doivent pas survivre à l'appel.
+        - name: "HPAM : effacement des intermédiaires"
+          ansible.builtin.set_fact:
+            _hpam_api_key: null
+            _hpam_auth_header: null
+            _hpam_signin: null
+            _hpam_search: null
+            _hpam_details: null
+          no_log: true
