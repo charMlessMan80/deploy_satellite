@@ -1,0 +1,11 @@
+{
+ "signatures": [
+  {
+   "device": "vdtest",
+   "offset": "0x218",
+   "type": "LVM2_member",
+   "uuid": "x",
+   "label": null
+  }
+ ]
+}

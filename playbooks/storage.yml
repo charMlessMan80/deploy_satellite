@@ -1,0 +1,38 @@
+---
+# Préparation du STOCKAGE dédié Satellite sur le disque de données, à jouer UNE FOIS,
+# quand le disque est arrivé, AVANT deploy_satellite.yml (dont le preflight vérifie ensuite
+# les montages créés ici). Séparé de deploy_satellite.yml : le preflight de celui-ci reste
+# inchangé et bloque avant toute modification.
+#
+#   SIMULATION (défaut) — lit tout, affiche le plan, n'écrit RIEN :
+#     ./run.sh playbooks/storage.yml -i inventory/qual.yml
+#   EXÉCUTION — confirmation EXPLICITE en ligne de commande (jamais dans un fichier),
+#   qui retape la cible et le disque :
+#     ./run.sh playbooks/storage.yml -i inventory/qual.yml -e storage_confirm=<hôte>:<disque>
+#
+# Idempotent : relancé sur un disque déjà préparé par ce rôle, il ne change rien. Sur TOUT
+# autre état non vierge, il refuse sans rien toucher (CLAUDE.md, règle 1).
+- name: "Stockage dédié Satellite (disque de données → LVM + XFS)"
+  hosts: all
+  gather_facts: true
+  become: true
+  any_errors_fatal: true
+
+  # Garde-fous du preflight réutilisés (mêmes fichiers, pas de copie) : racine du dépôt,
+  # simulate interdit hors harnais, bon seed.
+  pre_tasks:
+    - name: "Garde-fou : invocation depuis la racine du dépôt"
+      ansible.builtin.import_role:
+        name: preflight
+        tasks_from: check_cwd
+    - name: "Garde-fou : simulate interdit hors du harnais"
+      ansible.builtin.import_role:
+        name: preflight
+        tasks_from: guard_simulate
+    - name: "Exécution depuis le bon seed"
+      ansible.builtin.import_role:
+        name: preflight
+        tasks_from: check_seed
+
+  roles:
+    - storage

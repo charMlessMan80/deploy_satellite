@@ -35,7 +35,7 @@ préparé.
    commis). 🔎 le preflight liste toute variable obligatoire restée vide (`check_site_vars`).
 4. **DNS dans l'AD** : enregistrement A **et** PTR pour le FQDN.
    🔎 `getent ahostsv4 <fqdn>` puis `getent hosts <ip>` → le PTR renvoie le FQDN.
-5. **Layout disque** (posé par le Kickstart, autre dépôt) : `/var/lib/pulp` et
+5. **Disque de données** présent (vierge) — préparé à l'étape 1-bis — : `/var/lib/pulp` et
    `/var/lib/pgsql` montés, **XFS**, aux tailles de la matrice, sur périphérique distinct de `/`.
 6. **SELinux `enforcing`**, **crypto-policy `DEFAULT`**.
 7. Le playbook tourne **depuis le bon seed** (`hostname -f` == `expected_seed`).
@@ -55,6 +55,31 @@ C'est la **première fois** que ces contrôles s'exécutent pour de vrai (en `si
 pré-vol ne modifie rien, un échec ici ne coûte qu'un re-run.
 - Le **débit disque `/var/lib/pulp`** n'est qu'un avertissement (< 80 Mo/s). À noter si présent :
   les publications de content views seront lentes.
+
+---
+
+## 1-bis. Stockage dédié — UNE fois, quand le disque de données est arrivé
+
+Le preflight échoue à `check_mounts` tant que `/var/lib/pulp` et `/var/lib/pgsql` n'existent
+pas : c'est attendu. Tout ce qui le précède (seed, DNS, PFX/HPAM, VM vierge) est déjà validé.
+
+1. 🔎 Identifier le disque **sur la VM** : `lsblk -b` — disque entier, vierge, de la taille
+   demandée (Qualification ≥ 349 Gio, production ≥ 599 Gio). Le renseigner dans
+   `storage_device` (99-site.yml). Aucune détection automatique.
+2. **Simulation** (défaut, n'écrit rien) — lire le PLAN et la taille en octets :
+   ```bash
+   ./run.sh playbooks/storage.yml -i inventory/qual.yml
+   ```
+3. **Exécution** — confirmation à retaper, en ligne de commande uniquement :
+   ```bash
+   ./run.sh playbooks/storage.yml -i inventory/qual.yml -e storage_confirm=satellite-qual:<disque>
+   ```
+   🔎 `lsblk -f <disque>` → `vg_satellite-pgsql` et `vg_satellite-pulp` en XFS, montés ;
+   `grep UUID= /etc/fstab` ; `ls -Zd /var/lib/pulp /var/lib/pgsql` (contextes SELinux).
+   🧩 Seul ce passage exerce les vraies commandes (`pvcreate`, `lvcreate`, `mkfs.xfs`,
+   `mount`, `restorecon`) : le harnais n'a que des stubs (pas de périphérique de boucle).
+4. Relancer la simulation : « aucune modification » attendue (idempotence).
+5. Relancer le **preflight** : `check_mounts` doit maintenant passer.
 
 ---
 

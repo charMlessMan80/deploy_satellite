@@ -26,6 +26,7 @@ REQUIRED_SUITES=(
   tests/test_installer_args.sh
   tests/test_post_checks.sh
   tests/test_hpam_read.sh
+  tests/test_storage.sh
   tests/test_pretask_blocking.sh
   tests/test_no_secrets.sh
   tests/test_no_devpaths.sh

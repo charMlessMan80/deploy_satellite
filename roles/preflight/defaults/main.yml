@@ -16,6 +16,7 @@ preflight_required_site_vars:
   - hpam_api_key_service_url
   - hpam_run_as_domain
 
+# Points de montage vérifiés ici ET créés par roles/storage (storage_*_mount : mêmes valeurs).
 pulp_mount: /var/lib/pulp
 pgsql_mount: /var/lib/pgsql
 

@@ -15,7 +15,9 @@ seed ansible-core**, un par environnement. Périmètre : installer le système, 
 
 - La **configuration fonctionnelle** du Satellite (organisations, repos, content views, activation
   keys, host groups, LDAPS) → autre dépôt.
-- La **création des VM Hyper-V** et le layout LVM/XFS → autre dépôt (Kickstart).
+- La **création des VM Hyper-V** et le layout du **disque système** → autre dépôt (Kickstart).
+  Le disque de **données** (`/var/lib/pulp`, `/var/lib/pgsql`) est préparé ici, par
+  `playbooks/storage.yml` (règle 1).
 - Les **policies DHCP Microsoft** → autre dépôt.
 - **Puppet / OpenVox** → abandonné, AAP fait la configuration.
 - Toute **Capsule** → aucune n'est prévue (mono-site).
@@ -66,10 +68,22 @@ hôtes. Sur-allouer les workers Puma/Dynflow dégrade les performances. Ne propo
 
 ### Sécurité des opérations
 
-1. **Aucun rôle de ce dépôt ne crée de système de fichiers.** Pas de `mkfs`, pas de `lvcreate`, pas
-   de `parted`. Le layout vient du Kickstart. Un rôle capable de formater `/var/lib/pulp` peut
-   détruire 500 Go de contenu sur un re-run mal ciblé. On **vérifie**, on ne crée pas.
-   *(Exception : `roles/storage/`, non appelé par défaut, pour un environnement de dev jetable.)*
+1. **Seul `roles/storage` crée des systèmes de fichiers, et seulement sous ces garde-fous.** Un
+   rôle capable de formater `/var/lib/pulp` peut détruire 500 Go de contenu sur un re-run mal
+   ciblé. Aucun autre rôle ne fait de `mkfs`, `pvcreate`, `lvcreate` ni `parted` : ils
+   **vérifient**. `roles/storage` est joué **uniquement** par `playbooks/storage.yml`, jamais
+   par `deploy_satellite.yml`, et :
+   - agit sur le seul périphérique désigné **explicitement** par `storage_device` (aucune
+     détection automatique) ;
+   - **refuse** toute signature existante (partition, système de fichiers, PV, tout ce que
+     `wipefs` voit), tout montage, toute entrée fstab existante pour ses points de montage,
+     tout VG de même nom, toute taille inférieure au minimum, toute donnée déjà présente dans
+     `/var/lib/pulp` ou `/var/lib/pgsql`, et tout paquet `satellite` déjà installé ;
+   - **simule** par défaut (plan affiché, taille lue en octets, rien d'écrit) et n'exécute que
+     sur confirmation explicite **en ligne de commande** (`-e storage_confirm=<hôte>:<disque>`),
+     refusée si elle est définie dans un fichier ;
+   - n'efface jamais rien ; relancé sur son propre layout, il ne change rien (idempotence).
+   Le disque système (Kickstart) est hors périmètre.
 
 2. **`satellite-installer` ne s'exécute jamais sans un `--noop` préalable**, dont le résultat est
    affiché.

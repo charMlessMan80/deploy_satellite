@@ -79,6 +79,16 @@ sautés. Le tableau dit explicitement ce qui est couvert.
 | paramètres manquants (titre, code d'environnement) | — | oui | — |
 | Kerberos réel (`use_gssapi`), vraie API BeyondTrust | non | — | **Non couvert** : le faux serveur ne demande pas `Negotiate`. Noms de champs (`Title`, `Id`, `Password`) repris de rhel_post_install, à confirmer contre le vrai HPAM. |
 
+### Rôle `storage` / `playbooks/storage.yml` (disque fictif, stubs)
+
+| Cas | Testé positif | Testé négatif | Non couvert — pourquoi |
+|---|:---:|:---:|---|
+| simulation : plan, taille en octets, aucune écriture | oui | — | — |
+| exécution confirmée : ordre et arguments exacts, fstab par UUID, relecture finale | oui | — | **Vraies commandes non exercées** : pas de `/dev/loop-control` dans le conteneur sans root (même `--privileged`). Sortie réelle de `lsblk`/`wipefs` à confirmer sur la VM. |
+| idempotence (layout déjà conforme) | oui | — | — |
+| confirmation erronée ; confirmation dans un fichier (host_vars) | — | oui | Un `-e @fichier` hors dépôt n'est pas détectable. |
+| refus : partitions, monté, autre PV, signature wipefs, trop petit, VG existant, paquet installé, données présentes, fstab existant, introuvable, pulp sous le minimum, périphérique invalide/vide | — | oui (aucune écriture, même confirmé) | — |
+
 ### Rôle `satellite_installer`
 
 | Tâche | Testé positif | Testé négatif | Non couvert — pourquoi |

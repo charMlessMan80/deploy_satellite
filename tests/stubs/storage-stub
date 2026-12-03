@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+# STUB des commandes disque du rôle storage (lsblk, wipefs, vgs, rpm, pvcreate, vgcreate,
+# lvcreate, mkfs.xfs, blkid, systemctl, mount, restorecon), appelé via des liens
+# symboliques. Utilisé UNIQUEMENT sous simulate (PATH préfixé). Journalise CHAQUE appel
+# (storage.log) : le harnais vérifie qu'en simulation AUCUNE commande d'écriture n'est
+# appelée, et l'ordre exact des commandes en exécution.
+#
+# État piloté par des fichiers de contrôle voisins (le harnais les crée/supprime) :
+#   .lsblk_json      sortie de lsblk (absent → « pas un périphérique bloc », rc 32)
+#   .lsblk_after     sortie de lsblk APRÈS création (utilisée si .storage_created existe)
+#   .wipefs_json     signatures trouvées (absent → aucune)
+#   .vgs_exists      le VG existe déjà
+#   .rpm_satellite   le paquet satellite est installé
+#   .storage_created posé par pvcreate (premier acte d'écriture)
+here="$(cd "$(dirname "$0")" && pwd)"
+cmd="$(basename "$0")"
+printf '%s %s\n' "${cmd}" "$(printf '%q ' "$@")" >> "${here}/storage.log"
+case "${cmd}" in
+  lsblk)
+    if [[ -f "${here}/.storage_created" && -f "${here}/.lsblk_after" ]]; then cat "${here}/.lsblk_after"
+    elif [[ -f "${here}/.lsblk_json" ]]; then cat "${here}/.lsblk_json"
+    else echo "lsblk: ${*: -1}: not a block device" >&2; exit 32; fi ;;
+  wipefs)   [[ -f "${here}/.wipefs_json" ]] && cat "${here}/.wipefs_json"; exit 0 ;;
+  vgs)      [[ -f "${here}/.vgs_exists" ]] && { echo "  vg_satellite"; exit 0; }; exit 5 ;;
+  rpm)      [[ -f "${here}/.rpm_satellite" ]] && { echo "satellite-6.19.0-1.el9"; exit 0; }
+            echo "package satellite is not installed"; exit 1 ;;
+  pvcreate) touch "${here}/.storage_created" ;;
+  blkid)    case "${*: -1}" in
+              */pgsql) echo "11111111-2222-3333-4444-555555555555" ;;
+              */pulp)  echo "66666666-7777-8888-9999-000000000000" ;;
+            esac ;;
+  *) : ;;
+esac
+exit 0

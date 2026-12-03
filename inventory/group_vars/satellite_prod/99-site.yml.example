@@ -11,3 +11,4 @@
 # satellite_pfx_password_hpam_folder: 'dossier\sous-dossier'
 # satellite_initial_organization: "Organisation"       # libellé dérivé DÉFINITIF (affiché par le preflight)
 # satellite_initial_location: "Emplacement"
+# storage_device: "/dev/sdX"   # disque de données ENTIER et vierge (playbooks/storage.yml) — vérifier avec lsblk

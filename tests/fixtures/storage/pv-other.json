@@ -1,0 +1,24 @@
+{
+ "blockdevices": [
+  {
+   "name": "vdtest",
+   "path": "/dev/vdtest",
+   "size": 375809638400,
+   "type": "disk",
+   "fstype": "LVM2_member",
+   "pttype": null,
+   "mountpoint": null,
+   "children": [
+    {
+     "name": "vg_satellite-other",
+     "path": "/dev/mapper/vg_satellite-other",
+     "size": 107374182400,
+     "type": "lvm",
+     "fstype": "ext4",
+     "pttype": null,
+     "mountpoint": null
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,18 @@
+---
+galaxy_info:
+  role_name: storage
+  namespace: satellite_deploy
+  author: satellite-deploy
+  description: >-
+    Crée, sur un disque de données VIERGE désigné explicitement, un PV (disque entier), un
+    VG dédié et deux LV XFS (pgsql de taille fixe, pulp sur le reste), montés par UUID.
+    Simulation par défaut ; exécution réelle seulement sur confirmation explicite passée en
+    ligne de commande. Refuse toute signature, tout montage, toute taille insuffisante et
+    toute donnée présente. Joué par playbooks/storage.yml, avant le paquet satellite.
+  license: MIT
+  min_ansible_version: "2.14"
+  platforms:
+    - name: EL
+      versions:
+        - "9"
+dependencies: []

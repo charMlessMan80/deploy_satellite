@@ -1,0 +1,33 @@
+{
+ "blockdevices": [
+  {
+   "name": "vdtest",
+   "path": "/dev/vdtest",
+   "size": 375809638400,
+   "type": "disk",
+   "fstype": "LVM2_member",
+   "pttype": null,
+   "mountpoint": null,
+   "children": [
+    {
+     "name": "vg_satellite-pgsql",
+     "path": "/dev/mapper/vg_satellite-pgsql",
+     "size": 53687091200,
+     "type": "lvm",
+     "fstype": "xfs",
+     "pttype": null,
+     "mountpoint": "/var/lib/pgsql"
+    },
+    {
+     "name": "vg_satellite-pulp",
+     "path": "/dev/mapper/vg_satellite-pulp",
+     "size": 322118352896,
+     "type": "lvm",
+     "fstype": "xfs",
+     "pttype": null,
+     "mountpoint": "/var/lib/pulp"
+    }
+   ]
+  }
+ ]
+}

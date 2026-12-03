@@ -33,8 +33,9 @@ ok "tout 99-site.yml de inventory/group_vars/* est ignoré"
 # Variables du site (source unique) + structure obligatoire.
 mapfile -t SITE < <(python3 -c '
 import yaml; print("\n".join(yaml.safe_load(open("roles/preflight/defaults/main.yml"))["preflight_required_site_vars"]))')
-SITE+=(hpam_base_url_qa hpam_base_url_prod)
-STRUCT=(env_name hpam_environment_code pulp_min_size_gb pgsql_min_size_gb ansible_host)
+SITE+=(hpam_base_url_qa hpam_base_url_prod storage_device)
+STRUCT=(env_name hpam_environment_code pulp_min_size_gb pgsql_min_size_gb ansible_host
+        storage_min_disk_gib storage_pgsql_size_gib)
 
 check_tree() {  # racine d'une copie de inventory/ -> lignes « KO … » sur stdout
   local inv="$1" env host keys v

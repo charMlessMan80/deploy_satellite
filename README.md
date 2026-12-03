@@ -33,7 +33,11 @@ d'abord le pré-vol (`preflight`, appelé aussi en `pre_tasks`), qui échoue ava
 modification si un prérequis manque.
 
 ```bash
-# 1. Pré-vol puis déploiement de la qualification
+# 1. Qualification : pré-vol, stockage dédié (une fois : simulation, puis exécution
+#    confirmée), pré-vol de nouveau, déploiement — détail dans docs/FIRST-DEPLOY.md
+./run.sh playbooks/preflight.yml        -i inventory/qual.yml
+./run.sh playbooks/storage.yml          -i inventory/qual.yml
+./run.sh playbooks/storage.yml          -i inventory/qual.yml -e storage_confirm=satellite-qual:<disque>
 ./run.sh playbooks/preflight.yml        -i inventory/qual.yml
 ./run.sh playbooks/deploy_satellite.yml -i inventory/qual.yml
 

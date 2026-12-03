@@ -1,0 +1,13 @@
+{
+ "blockdevices": [
+  {
+   "name": "vdtest",
+   "path": "/dev/vdtest",
+   "size": 322122547200,
+   "type": "disk",
+   "fstype": null,
+   "pttype": null,
+   "mountpoint": null
+  }
+ ]
+}

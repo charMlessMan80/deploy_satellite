@@ -20,6 +20,12 @@ satellite_fqdn: test-satellite.invalid
 satellite_initial_organization: "Test Org"
 satellite_initial_location: "Test Location"
 
+# Stockage : disque FICTIF, décrit par les stubs (tests/stubs/storage-stub +
+# tests/fixtures/storage/*.json). Aucun vrai périphérique n'est touché.
+storage_device: /dev/vdtest
+storage_min_disk_gib: 349
+storage_pgsql_size_gib: 50
+
 # Seuils de vérification des montages (jamais de création : cf. CLAUDE.md).
 # Valeurs volontairement basses : le conteneur n'a pas de vrais volumes XFS 500 Go.
 pulp_min_size_gb: 1

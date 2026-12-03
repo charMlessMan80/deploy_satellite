@@ -1,0 +1,20 @@
+---
+# Disque de données : chemin du périphérique ENTIER (ex. /dev/sdb). Variable du site,
+# OBLIGATOIRE, renseignée dans 99-site.yml. AUCUNE détection automatique : choisir le
+# disque à la place de l'opérateur est exactement l'erreur qui détruit des données.
+storage_device: ""
+
+# Noms LVM (constants : identiques en qualification et en production).
+storage_vg_name: vg_satellite
+storage_pgsql_lv: pgsql
+storage_pulp_lv: pulp
+
+# Points de montage (mêmes chemins que ceux vérifiés par le preflight).
+storage_pgsql_mount: /var/lib/pgsql
+storage_pulp_mount: /var/lib/pulp
+
+# Fichier fstab de la cible (constant ; dans le harnais, c'est celui du conteneur jetable).
+storage_fstab: /etc/fstab
+
+# storage_min_disk_gib et storage_pgsql_size_gib sont propres à chaque environnement
+# (group_vars versionnées) ; storage_confirm n'existe QUE sur la ligne de commande.

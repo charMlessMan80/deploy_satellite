@@ -1,0 +1,11 @@
+---
+# Même motif que les autres rôles : sous simulate, PATH préfixé par stubs_dir pour que les
+# commandes disque (lsblk, wipefs, pvcreate, mkfs.xfs, mount…) soient des stubs. En réel,
+# dictionnaire vide → vraies commandes de la cible.
+_storage_env: >-
+  {{ {'PATH': stubs_dir ~ ':' ~ (ansible_env.PATH | default('/usr/bin:/usr/sbin:/bin:/sbin'))}
+     if (simulate | bool) else {} }}
+
+# Jeton de confirmation attendu : impose de retaper la cible ET le disque.
+_storage_token: "{{ inventory_hostname }}:{{ storage_device }}"
+_gib: 1073741824

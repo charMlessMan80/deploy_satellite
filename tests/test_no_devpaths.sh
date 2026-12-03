@@ -42,6 +42,7 @@ ALLOWLIST=(
   /etc/foreman-installer/scenarios.d                             # répertoire fixe de l'installer (all)
   /tmp/satellite-certs-test                                      # dest éphémère du harnais
   /tmp/satellite-scenarios-test                                  # scénarios éphémères du harnais
+  /dev/vdtest                                                    # disque FICTIF du harnais (stubs)
 )
 
 # ── AUTO-CONTRÔLE DE L'ALLOWLIST ─────────────────────────────────────────────────────────

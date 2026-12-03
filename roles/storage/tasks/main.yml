@@ -1,0 +1,384 @@
+---
+# Stockage dédié Satellite sur un disque de données VIERGE (CLAUDE.md, règle 1).
+#
+# 1. LECTURE SEULE (toujours) : entrées, confirmation, paquet satellite absent, état du
+#    disque (lsblk + wipefs), taille, répertoires cibles, fstab, nom de VG.
+# 2. CLASSEMENT : « vierge » → création possible ; « déjà conforme » (exactement notre PV,
+#    notre VG, nos deux LV XFS montés au bon endroit) → rien à faire (idempotence) ;
+#    TOUT autre état → REFUS, sans rien toucher.
+# 3. PLAN affiché (taille lue en octets, tailles des LV, lignes fstab).
+# 4. EXÉCUTION seulement si storage_confirm, passé en ligne de commande, vaut exactement
+#    « <hôte d'inventaire>:<périphérique> ». Sans lui : SIMULATION, rien n'est écrit.
+
+# ── 1. Entrées ───────────────────────────────────────────────────────────────────────────
+- name: "Stockage : entrées obligatoires"
+  ansible.builtin.assert:
+    that:
+      - storage_device is match('^/dev/[A-Za-z0-9/_-]+$')
+      - (storage_min_disk_gib | int) > 0
+      - (storage_pgsql_size_gib | int) > 0
+    fail_msg: >-
+      storage_device (« {{ storage_device }} ») doit être le chemin /dev/… du disque de
+      données ENTIER, renseigné dans 99-site.yml ; storage_min_disk_gib et
+      storage_pgsql_size_gib doivent être définis (group_vars de l'environnement). Aucune
+      détection automatique du disque.
+    quiet: true
+
+- name: "Stockage : mode"
+  ansible.builtin.set_fact:
+    _storage_apply: "{{ storage_confirm is defined }}"
+
+# La confirmation ne doit venir QUE de la ligne de commande. Ansible ne dit pas d'où vient
+# une variable : on refuse si une clé storage_confirm est DÉFINIE dans un fichier de
+# l'inventaire ou du dépôt (group_vars, host_vars, 99-site.yml, playbooks…). Limite connue :
+# un fichier passé par `-e @fichier` hors du dépôt n'est pas détectable.
+- name: "Stockage : storage_confirm défini dans un fichier ?"
+  ansible.builtin.command:
+    argv:
+      - grep
+      - -rlE
+      - --exclude-dir=.git
+      - "^[[:space:]]*storage_confirm[[:space:]]*:"
+      - "{{ inventory_dir }}"
+      - "{{ playbook_dir }}/.."
+  delegate_to: localhost
+  become: false
+  register: _storage_confirm_in_files
+  changed_when: false
+  check_mode: false   # lecture seule
+  failed_when: _storage_confirm_in_files.rc > 1
+  when: _storage_apply | bool
+
+- name: "Stockage : la confirmation vient de la ligne de commande et désigne cette cible"
+  ansible.builtin.assert:
+    that:
+      - _storage_confirm_in_files.stdout_lines | length == 0
+      - storage_confirm == _storage_token
+    fail_msg: >-
+      {{ ('storage_confirm est défini dans un fichier (' ~ (_storage_confirm_in_files.stdout_lines | join(', '))
+          ~ ') : interdit, il se passe UNIQUEMENT en ligne de commande. ')
+         if (_storage_confirm_in_files.stdout_lines | length) > 0 else '' }}Confirmation attendue :
+      -e storage_confirm={{ _storage_token }} (cible et disque retapés à la main). Reçu :
+      « {{ storage_confirm }} ».
+    quiet: true
+  when: _storage_apply | bool
+
+# Le stockage se prépare AVANT le paquet satellite (qui peuple /var/lib/pgsql et pulp).
+# noqa ci-dessous : requête en lecture seule ; `rpm -q` (et non package_facts) pour que le
+# harnais puisse le remplacer par un stub et prouver le refus « paquet déjà installé ».
+- name: "Stockage : le paquet satellite ne doit pas être installé"
+  ansible.builtin.command: rpm -q satellite  # noqa: command-instead-of-module
+  environment: "{{ _storage_env }}"
+  register: _storage_rpm
+  changed_when: false
+  check_mode: false   # lecture seule
+  failed_when: false
+
+# ── 2. État du disque ────────────────────────────────────────────────────────────────────
+- name: "Stockage : description du périphérique (lsblk)"
+  ansible.builtin.command:
+    # Colonnes entre guillemets : en liste YAML en ligne, une virgule nue SÉPARE les éléments.
+    argv:
+      - lsblk
+      - --json
+      - --bytes
+      - -o
+      - "NAME,PATH,SIZE,TYPE,FSTYPE,PTTYPE,MOUNTPOINT"
+      - "{{ storage_device }}"
+  environment: "{{ _storage_env }}"
+  register: _storage_lsblk
+  changed_when: false
+  check_mode: false   # lecture seule
+  failed_when: false
+
+- name: "Stockage : le périphérique doit exister"
+  ansible.builtin.assert:
+    that: _storage_lsblk.rc == 0
+    fail_msg: "{{ storage_device }} introuvable ou n'est pas un périphérique bloc : {{ _storage_lsblk.stderr }}"
+    quiet: true
+
+- name: "Stockage : signatures présentes (wipefs, lecture seule)"
+  ansible.builtin.command:
+    argv: [wipefs, --json, "{{ storage_device }}"]   # sans -a : liste, n'efface rien
+  environment: "{{ _storage_env }}"
+  register: _storage_wipefs
+  changed_when: false
+  check_mode: false   # lecture seule
+
+- name: "Stockage : le nom de VG est-il libre ?"
+  ansible.builtin.command:
+    argv: [vgs, --noheadings, -o, vg_name, "{{ storage_vg_name }}"]
+  environment: "{{ _storage_env }}"
+  register: _storage_vgs
+  changed_when: false
+  check_mode: false   # lecture seule
+  failed_when: false
+
+- name: "Stockage : entrées fstab existantes pour les points de montage"
+  ansible.builtin.command:
+    argv: [awk, -v, "a={{ storage_pgsql_mount }}", -v, "b={{ storage_pulp_mount }}",
+           '$1 !~ /^#/ && ($2 == a || $2 == b) {print $1" "$2}', "{{ storage_fstab }}"]
+  register: _storage_fstab_lines
+  changed_when: false
+  check_mode: false   # lecture seule
+
+- name: "Stockage : contenu des répertoires cibles"
+  ansible.builtin.command:
+    argv: [find, "{{ item }}", -mindepth, "1", -maxdepth, "1", -print, -quit]
+  loop:
+    - "{{ storage_pgsql_mount }}"
+    - "{{ storage_pulp_mount }}"
+  register: _storage_dirs
+  changed_when: false
+  check_mode: false   # lecture seule
+  failed_when: false   # répertoire absent = vide (rc 1, stdout vide)
+
+- name: "Stockage : synthèse de l'état"
+  ansible.builtin.set_fact:
+    _storage_disk: "{{ _disk }}"
+    _storage_size: "{{ _disk.size | int }}"
+    _storage_sigs: "{{ _sigs }}"
+    _storage_children: "{{ _children }}"
+    _storage_blank: >-
+      {{ _disk.type == 'disk' and (_children | length) == 0 and not _disk.fstype
+         and not _disk.pttype and not _disk.mountpoint and (_sigs | length) == 0 }}
+    _storage_ours: >-
+      {{ _disk.type == 'disk' and _disk.fstype == 'LVM2_member'
+         and (_children | map(attribute='name') | sort | list) == (_want.keys() | sort | list)
+         and (_children | selectattr('fstype', 'equalto', 'xfs') | list | length) == 2
+         and (_children | rejectattr('mountpoint', 'none') | list | length) == 2
+         and (_children | map(attribute='mountpoint') | sort | list) == (_want.values() | sort | list) }}
+  vars:
+    _disk: "{{ (_storage_lsblk.stdout | from_json).blockdevices[0] }}"
+    _children: "{{ _disk.children | default([]) }}"
+    _sigs: >-
+      {{ (_storage_wipefs.stdout | from_json).signatures | default([])
+         if (_storage_wipefs.stdout | trim | length) > 0 else [] }}
+    _want: >-
+      {{ {storage_vg_name ~ '-' ~ storage_pgsql_lv: storage_pgsql_mount,
+          storage_vg_name ~ '-' ~ storage_pulp_lv: storage_pulp_mount} }}
+
+# ── 3. Refus et plan ─────────────────────────────────────────────────────────────────────
+- name: "Stockage : taille lue (octets)"
+  ansible.builtin.debug:
+    msg: >-
+      {{ storage_device }} : {{ _storage_size }} octets
+      ({{ '%.2f' | format((_storage_size | int) / _gib) }} Gio) ;
+      minimum attendu {{ storage_min_disk_gib }} Gio ({{ (storage_min_disk_gib | int) * _gib }} octets).
+
+- name: "Stockage : refus si le disque n'est ni vierge ni déjà conforme"
+  ansible.builtin.assert:
+    that: _storage_blank or _storage_ours
+    fail_msg: >-
+      {{ storage_device }} n'est PAS vierge et ne correspond pas au layout de ce rôle : rien
+      n'a été touché. Type={{ _storage_disk.type }}, fstype={{ _storage_disk.fstype }},
+      table de partitions={{ _storage_disk.pttype }}, monté sur={{ _storage_disk.mountpoint }},
+      enfants={{ _storage_children | map(attribute='name') | list }},
+      signatures={{ _storage_sigs | map(attribute='type') | list }}. Vérifie qu'il s'agit du
+      bon disque ; ce rôle n'efface JAMAIS rien.
+    quiet: true
+
+- name: "Stockage : déjà en place (rien à faire)"
+  ansible.builtin.debug:
+    msg: >-
+      {{ storage_device }} porte déjà {{ storage_vg_name }}/{{ storage_pgsql_lv }} et
+      {{ storage_vg_name }}/{{ storage_pulp_lv }} (XFS) montés sur {{ storage_pgsql_mount }}
+      et {{ storage_pulp_mount }} : aucune modification.
+  when: _storage_ours | bool
+
+- name: "Stockage : refus sur un disque vierge si la cible n'est pas prête"
+  ansible.builtin.assert:
+    that:
+      - _storage_rpm.rc != 0
+      - (_storage_size | int) >= (storage_min_disk_gib | int) * _gib
+      - _storage_vgs.rc != 0
+      - _storage_fstab_lines.stdout_lines | length == 0
+      - _storage_dirs.results | selectattr('stdout', 'ne', '') | list | length == 0
+      - (storage_pgsql_mount in (ansible_mounts | default([]) | map(attribute='mount') | list)) is false
+      - (storage_pulp_mount in (ansible_mounts | default([]) | map(attribute='mount') | list)) is false
+      - (_pulp_gib | float) >= (pulp_min_size_gb | float)
+    fail_msg: >-
+      Refus, rien n'a été touché :
+      {{ 'paquet satellite déjà installé (le stockage se prépare AVANT) ; ' if _storage_rpm.rc == 0 else '' }}
+      {{- 'disque trop petit (' ~ _storage_size ~ ' octets < ' ~ storage_min_disk_gib ~ ' Gio) ; '
+          if (_storage_size | int) < (storage_min_disk_gib | int) * _gib else '' }}
+      {{- 'le VG ' ~ storage_vg_name ~ ' existe déjà ; ' if _storage_vgs.rc == 0 else '' }}
+      {{- 'fstab a déjà une entrée pour ' ~ (_storage_fstab_lines.stdout_lines | join(', ')) ~ ' ; '
+          if (_storage_fstab_lines.stdout_lines | length) > 0 else '' }}
+      {{- 'données présentes dans ' ~ (_storage_dirs.results | selectattr('stdout', 'ne', '')
+          | map(attribute='item') | join(', ')) ~ ' ; '
+          if (_storage_dirs.results | selectattr('stdout', 'ne', '') | list | length) > 0 else '' }}
+      {{- 'un point de montage cible est déjà monté ; '
+          if storage_pgsql_mount in (ansible_mounts | default([]) | map(attribute='mount') | list)
+          or storage_pulp_mount in (ansible_mounts | default([]) | map(attribute='mount') | list) else '' }}
+      {{- 'LV pulp prévu ' ~ ('%.1f' | format(_pulp_gib | float)) ~ ' Gio < ' ~ pulp_min_size_gb ~ ' Gio ; '
+          if (_pulp_gib | float) < (pulp_min_size_gb | float) else '' }}
+    quiet: true
+  vars:
+    # Estimation prudente : 1 Gio retiré pour les métadonnées LVM et l'arrondi des extents.
+    _pulp_gib: "{{ (_storage_size | int) / _gib - (storage_pgsql_size_gib | int) - 1 }}"
+  when: _storage_blank | bool
+
+- name: "Stockage : PLAN"
+  ansible.builtin.debug:
+    msg:
+      - "Mode : {{ 'EXÉCUTION (confirmée)' if (_storage_apply | bool) else 'SIMULATION — rien ne sera écrit' }}"
+      - "Disque : {{ storage_device }} ({{ _storage_size }} octets), PV sur le disque ENTIER, sans table de partitions"
+      - "VG : {{ storage_vg_name }}"
+      - "LV {{ storage_pgsql_lv }} : {{ storage_pgsql_size_gib }} Gio, XFS, monté sur {{ storage_pgsql_mount }}"
+      - >-
+        LV {{ storage_pulp_lv }} : tout le reste
+        (~{{ '%.1f' | format((_storage_size | int) / _gib - (storage_pgsql_size_gib | int)) }} Gio),
+        XFS, monté sur {{ storage_pulp_mount }}
+      - "{{ storage_fstab }} : UUID=<uuid du LV> <point de montage> xfs defaults 0 0 (x2), puis restorecon"
+      - >-
+        {{ ('Pour exécuter : -e storage_confirm=' ~ _storage_token)
+           if not (_storage_apply | bool) else 'Exécution en cours.' }}
+  when: _storage_blank | bool
+
+# ── 4. Exécution (disque vierge + confirmation valide uniquement) ────────────────────────
+- name: "Stockage : création"
+  when:
+    - _storage_blank | bool
+    - _storage_apply | bool
+  block:
+    - name: "Stockage : PV sur le disque entier"
+      ansible.builtin.command:
+        argv: [pvcreate, "{{ storage_device }}"]
+      environment: "{{ _storage_env }}"
+      changed_when: true
+
+    - name: "Stockage : VG dédié"
+      ansible.builtin.command:
+        argv: [vgcreate, "{{ storage_vg_name }}", "{{ storage_device }}"]
+      environment: "{{ _storage_env }}"
+      changed_when: true
+
+    # -L <n>G : unités LVM binaires (Gio), comme Hyper-V.
+    - name: "Stockage : LV pgsql (taille fixe)"
+      ansible.builtin.command:
+        argv:
+          - lvcreate
+          - -y
+          - -n
+          - "{{ storage_pgsql_lv }}"
+          - -L
+          - "{{ storage_pgsql_size_gib }}G"
+          - "{{ storage_vg_name }}"
+      environment: "{{ _storage_env }}"
+      changed_when: true
+
+    - name: "Stockage : LV pulp (tout le reste)"
+      ansible.builtin.command:
+        argv: [lvcreate, -y, -n, "{{ storage_pulp_lv }}", -l, "100%FREE", "{{ storage_vg_name }}"]
+      environment: "{{ _storage_env }}"
+      changed_when: true
+
+    # XFS obligatoire (règle 10).
+    - name: "Stockage : systèmes de fichiers XFS"
+      ansible.builtin.command:
+        argv: [mkfs.xfs, "/dev/{{ storage_vg_name }}/{{ item }}"]
+      environment: "{{ _storage_env }}"
+      changed_when: true
+      loop:
+        - "{{ storage_pgsql_lv }}"
+        - "{{ storage_pulp_lv }}"
+
+    - name: "Stockage : UUID des systèmes de fichiers"
+      ansible.builtin.command:
+        argv: [blkid, -s, UUID, -o, value, "/dev/{{ storage_vg_name }}/{{ item }}"]
+      environment: "{{ _storage_env }}"
+      changed_when: false
+      register: _storage_uuids
+      loop:
+        - "{{ storage_pgsql_lv }}"
+        - "{{ storage_pulp_lv }}"
+
+    - name: "Stockage : les UUID doivent être lus"
+      ansible.builtin.assert:
+        that: >-
+          _storage_uuids.results | map(attribute='stdout')
+          | select('match', '^[0-9A-Fa-f-]{8,}$') | list | length == 2
+        fail_msg: "UUID illisibles après mkfs.xfs : {{ _storage_uuids.results | map(attribute='stdout') | list }}"
+        quiet: true
+
+    - name: "Stockage : points de montage"
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+      loop:
+        - "{{ storage_pgsql_mount }}"
+        - "{{ storage_pulp_mount }}"
+
+    - name: "Stockage : montage par UUID dans fstab"
+      ansible.builtin.lineinfile:
+        path: "{{ storage_fstab }}"
+        line: "UUID={{ item.0.stdout }} {{ item.1 }} xfs defaults 0 0"
+        create: false
+      loop: "{{ _storage_uuids.results | zip([storage_pgsql_mount, storage_pulp_mount]) | list }}"
+      loop_control:
+        label: "{{ item.1 }}"
+
+    - name: "Stockage : systemd relit fstab"
+      ansible.builtin.command:
+        argv: [systemctl, daemon-reload]
+      environment: "{{ _storage_env }}"
+      changed_when: true
+
+    - name: "Stockage : montage"
+      ansible.builtin.command:
+        argv: [mount, "{{ item }}"]
+      environment: "{{ _storage_env }}"
+      changed_when: true
+      loop:
+        - "{{ storage_pgsql_mount }}"
+        - "{{ storage_pulp_mount }}"
+
+    # Contextes SELinux des racines des nouveaux systèmes de fichiers.
+    - name: "Stockage : contextes SELinux restaurés"
+      ansible.builtin.command:
+        argv: [restorecon, -R, "{{ item }}"]
+      environment: "{{ _storage_env }}"
+      changed_when: true
+      loop:
+        - "{{ storage_pgsql_mount }}"
+        - "{{ storage_pulp_mount }}"
+
+    # Vérification : le disque doit maintenant être EXACTEMENT dans l'état « déjà conforme ».
+    - name: "Stockage : relecture après création"
+      ansible.builtin.command:
+        # Colonnes entre guillemets : en liste YAML en ligne, une virgule nue SÉPARE les éléments.
+        argv:
+          - lsblk
+          - --json
+          - --bytes
+          - -o
+          - "NAME,PATH,SIZE,TYPE,FSTYPE,PTTYPE,MOUNTPOINT"
+          - "{{ storage_device }}"
+      environment: "{{ _storage_env }}"
+      register: _storage_after
+      changed_when: false
+
+    - name: "Stockage : layout final conforme"
+      ansible.builtin.assert:
+        that:
+          - _d.fstype == 'LVM2_member'
+          - (_c | selectattr('fstype', 'equalto', 'xfs') | list | length) == 2
+          - (_c | map(attribute='mountpoint') | sort | list) == ([storage_pgsql_mount, storage_pulp_mount] | sort)
+        fail_msg: >-
+          Après création, layout inattendu sur {{ storage_device }} : fstype={{ _d.fstype }},
+          enfants={{ _c | map(attribute='name') | list }}, montages={{ _c | map(attribute='mountpoint') | list }}.
+        success_msg: "Stockage créé : {{ _c | map(attribute='name') | join(', ') }} montés et en XFS."
+      vars:
+        _d: "{{ (_storage_after.stdout | from_json).blockdevices[0] }}"
+        _c: "{{ _d.children | default([]) }}"
+
+- name: "Stockage : SIMULATION terminée, rien n'a été écrit"
+  ansible.builtin.debug:
+    msg: "SIMULATION : aucun changement. Relis le PLAN puis relance avec -e storage_confirm={{ _storage_token }}"
+  when:
+    - _storage_blank | bool
+    - not (_storage_apply | bool)

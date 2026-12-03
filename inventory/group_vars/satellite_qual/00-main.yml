@@ -41,9 +41,18 @@ expected_seed: ""
 satellite_initial_organization: ""
 satellite_initial_location: ""
 
-# Tailles minimales des montages dédiés — vérifiées, jamais créées (layout Kickstart).
-pulp_min_size_gb: 200
-pgsql_min_size_gb: 50
+# Stockage dédié (playbooks/storage.yml). Unités BINAIRES (Gio), comme Hyper-V.
+# Disque de données : storage_device (variable du site, 99-site.yml). PV sur le disque
+# entier, VG vg_satellite, LV pgsql de taille fixe, LV pulp sur tout le reste.
+storage_device: ""
+storage_min_disk_gib: 349
+storage_pgsql_size_gib: 50
+
+# Tailles minimales des montages dédiés (Gio), vérifiées par le preflight. Alignées sur le
+# disque ci-dessus moins les métadonnées LVM et le journal XFS (~1-2 %), et pour pulp sur
+# le minimum Red Hat (300 Go = 279,4 Gio).
+pulp_min_size_gb: 280
+pgsql_min_size_gb: 48
 
 # Activation key RHSM propre à la qualification (manifest dédié). Depuis le vault per-env.
 rhsm_activation_key: "{{ vault_rhsm_activation_key }}"
