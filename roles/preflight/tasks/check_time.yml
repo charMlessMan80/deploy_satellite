@@ -13,7 +13,7 @@
 
 # Analyse sans expression régulière à antislash (piège d'échappement Jinja en 2.14) :
 # lignes « Clé : valeur » découpées au premier « : ».
-- name: "Horloge : synchronisée, décalage maximal {{ _preflight_max_clock_offset_s }} s"
+- name: "Horloge : synchronisée, décalage toléré en secondes {{ _preflight_max_clock_offset_s }}"
   ansible.builtin.assert:
     that:
       - _preflight_chrony.rc == 0
