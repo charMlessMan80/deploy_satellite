@@ -95,8 +95,11 @@ l'ordre, les étapes ci-dessous — chacune **non couverte hors ligne**.
 - 🧩 Confirmer les noms d'options du code contre la vraie 6.19 **avant la prod** :
   `--scenario satellite`, `--certs-server-cert/-key/-ca-cert`,
   `--foreman-proxy-plugin-remote-execution-script-mode pull-mqtt`.
-- ⚠️ **À partir d'ici, la VM n'est plus vierge** :
-  `/etc/foreman-installer/scenarios.d/satellite-answers.yaml` existe. Un nouveau
+- ⚠️ **À partir d'ici, la VM n'est plus vierge** : `last_scenario.yaml` (dès le début du run
+  réel) puis `.installed` (run réussi) existent dans `/etc/foreman-installer/scenarios.d/`.
+  🧩 Confirmer ces deux marqueurs sur la VM : `ls -la /etc/foreman-installer/scenarios.d/`
+  juste après `dnf install satellite` (attendu : `satellite-answers.yaml` présent, AUCUN des
+  deux marqueurs), puis après l'installer (attendu : les deux). Un nouveau
   `deploy_satellite.yml` **échouera volontairement à `preflight/check_pristine`**.
   **Un échec après cette étape impose un REBUILD (VM neuve, Kickstart), pas un re-run.**
   Ne jamais désarmer `check_pristine` pour « repasser ».

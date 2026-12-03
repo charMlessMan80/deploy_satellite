@@ -4,15 +4,39 @@
 # réel : impossible de tester une commande et d'en exécuter une autre. --noop est
 # systématique, son résultat affiché, et il n'existe aucune option pour le sauter.
 # satellite-installer est stubé sous simulate (PATH préfixé).
+#
+# Garde : marqueurs d'un run RÉEL (cf. installer_scenarios_dir), jamais satellite-answers.yaml
+# que le RPM livre avant tout run.
 
-- name: "Installer déjà exécuté ? (garde d'idempotence)"
+- name: "Marqueurs d'un run réel de l'installer (garde)"
   ansible.builtin.stat:
-    path: "{{ installer_answers_file }}"
-  register: _installer_answers
+    path: "{{ installer_scenarios_dir }}/{{ item }}"
+    follow: false
+  loop:
+    - .installed
+    - last_scenario.yaml
+  register: _installer_markers
+
+- name: "Synthèse de la garde"
+  ansible.builtin.set_fact:
+    _installer_done: "{{ _installer_markers.results[0].stat.exists }}"
+    _installer_started: "{{ _installer_markers.results[1].stat.exists }}"
+
+# Run réel commencé mais jamais terminé avec succès : la base est dans un état inconnu.
+# Relancer pourrait aggraver ; on s'arrête et on renvoie vers le rebuild.
+- name: "Refus : run réel précédent interrompu"
+  ansible.builtin.assert:
+    that: _installer_done or not _installer_started
+    fail_msg: >-
+      {{ installer_scenarios_dir }}/last_scenario.yaml existe sans .installed : un run réel
+      de satellite-installer a commencé puis échoué. État de la VM inconnu — reconstruis une
+      VM neuve (Kickstart) plutôt que de relancer. Lis /var/log/foreman-installer/satellite.log.
+    quiet: true
 
 - name: "Ligne satellite-installer (source unique noop + run)"
   ansible.builtin.set_fact:
     _installer_cmd: "satellite-installer {{ satellite_installer_args | join(' ') }}"
+  when: not _installer_done
 
 - name: "Dry-run satellite-installer (--noop, systématique)"
   ansible.builtin.command:
@@ -23,18 +47,18 @@
   # no_log : la ligne contient --foreman-initial-admin-password. Le stub/les vraies sorties
   # de --noop masquent les mots de passe ; on masque en plus l'invocation côté Ansible.
   no_log: true
-  when: not _installer_answers.stat.exists
+  when: not _installer_done
 
 - name: "Résultat du dry-run satellite-installer"
   ansible.builtin.debug:
     var: installer_noop.stdout_lines
-  when: not _installer_answers.stat.exists
+  when: not _installer_done
 
 - name: "Exécution satellite-installer"
   ansible.builtin.command:
     cmd: "{{ _installer_cmd }}"
-    creates: "{{ installer_answers_file }}"
+    creates: "{{ installer_scenarios_dir }}/.installed"
   environment: "{{ _installer_env }}"
   register: installer_run
   no_log: true
-  when: not _installer_answers.stat.exists
+  when: not _installer_done

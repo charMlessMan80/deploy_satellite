@@ -39,6 +39,14 @@ rhsm_org_id: "{{ vault_rhsm_org_id }}"
 # Mot de passe admin initial du Satellite (--foreman-initial-admin-password). Depuis le vault.
 satellite_admin_password: "{{ vault_satellite_admin_password }}"
 
-# Fichier de réponses créé par satellite-installer. Var commune : preflight l'utilise pour
-# refuser une cible non vierge, satellite_installer pour son idempotence (creates/garde).
-installer_answers_file: /etc/foreman-installer/scenarios.d/satellite-answers.yaml
+# Répertoire des scénarios de l'installer. Var commune : preflight y cherche les marqueurs
+# d'un run RÉEL pour refuser une cible non vierge, satellite_installer pour sa garde.
+#
+# PAS satellite-answers.yaml : ce fichier est LIVRÉ PAR LE RPM (%config dans le spec
+# foreman-installer, plus un %post --migrations-only) — il existe dès `dnf install satellite`,
+# avant tout run. S'y fier ferait sauter l'installer en silence et bloquerait tout re-run
+# après une simple installation de paquet. Marqueurs retenus (code amont kafo /
+# foreman-installer, À VÉRIFIER sur la VM de qualification) :
+#   .installed          écrit seulement après un run réel RÉUSSI (jamais par --noop)
+#   last_scenario.yaml  lien créé au début de chaque run réel, même si le run échoue ensuite
+installer_scenarios_dir: /etc/foreman-installer/scenarios.d

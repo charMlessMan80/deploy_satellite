@@ -1,20 +1,32 @@
 ---
-# satellite-installer ne doit jamais avoir tourné : la présence du fichier de réponses
-# signifie une VM non vierge. On REFUSE plutôt que de « nettoyer » — un nettoyage raté
-# sur une base Pulp/PostgreSQL existante détruit du contenu. Contrôle actif même sous
-# simulate (le conteneur n'a pas ce fichier → passe).
-- name: "Recherche du fichier de réponses de l'installer"
+# satellite-installer ne doit jamais avoir fait de run RÉEL sur cette machine. On REFUSE
+# plutôt que de « nettoyer » — un nettoyage raté sur une base Pulp/PostgreSQL existante
+# détruit du contenu. Contrôle actif même sous simulate.
+#
+# Marqueurs (cf. installer_scenarios_dir dans group_vars/all) : .installed (run réussi) et
+# last_scenario.yaml (run réel commencé, même échoué). satellite-answers.yaml N'EST PAS un
+# marqueur : le RPM le livre, il est présent dès l'installation du paquet. follow: false :
+# last_scenario.yaml est un lien symbolique, il compte même si sa cible a disparu.
+- name: "Recherche des marqueurs d'un run réel de l'installer"
   ansible.builtin.stat:
-    path: "{{ installer_answers_file }}"
-  register: preflight_answers
+    path: "{{ installer_scenarios_dir }}/{{ item }}"
+    follow: false
+  loop:
+    - .installed
+    - last_scenario.yaml
+  register: preflight_install_markers
 
-- name: "La cible doit être vierge de toute installation"
+- name: "La cible doit être vierge de tout run réel de l'installer"
   ansible.builtin.assert:
-    that: not preflight_answers.stat.exists
+    that: _found | length == 0
     fail_msg: >-
-      {{ installer_answers_file }} existe : satellite-installer a déjà tourné sur cette
-      machine. Ce refus est VOULU — deploy_satellite.yml est greenfield/one-shot et n'est
-      PAS idempotent par conception. NE DÉSARME PAS ce contrôle : pour réinstaller,
-      reconstruis une VM neuve (Kickstart). Pour reconfigurer un Satellite déjà installé,
-      passe par satellite-installer directement (hors de ce dépôt). Voir README.
+      {{ _found | join(', ') }} existe : satellite-installer a déjà tourné sur cette machine.
+      Ce refus est VOULU — deploy_satellite.yml est greenfield/one-shot et n'est PAS
+      idempotent par conception. NE DÉSARME PAS ce contrôle : pour réinstaller, reconstruis
+      une VM neuve (Kickstart). Pour reconfigurer un Satellite déjà installé, passe par
+      satellite-installer directement (hors de ce dépôt). Voir README.
     quiet: true
+  vars:
+    _found: >-
+      {{ preflight_install_markers.results | selectattr('stat.exists')
+         | map(attribute='stat.path') | list }}

@@ -36,7 +36,7 @@ sautés. Le tableau dit explicitement ce qui est couvert.
 | `check_seed`            | non | non | Sauté sous `simulate`. Dépend du `hostname -f` réel du seed, non représentable hors infra. |
 | `check_dns` (A + PTR)   | non | non | Sauté sous `simulate`. Nécessite le DNS de l'AD, absent du poste de dev. |
 | `check_certificate`     | oui | oui (mauvais CN/SAN) | — |
-| `check_pristine`        | oui (absence) | oui (faux `satellite-answers.yaml`) | — |
+| `check_pristine`        | oui (absence ; `satellite-answers.yaml` seul accepté) | oui (`.installed` ; `last_scenario.yaml` lien pendant) | Les marqueurs viennent du code amont : à confirmer sur la VM. |
 | `check_mounts`          | non | non | Sauté sous `simulate`. XFS/LVM dédiés non représentables dans le conteneur. |
 | `check_selinux_crypto`  | non | non | Sauté sous `simulate`. SELinux non exposé dans un conteneur comme sur une VM. |
 | `check_placeholders` (vars + secrets vault) | oui | oui (`<<...>>` sur une var ET sur un secret vault) | — |

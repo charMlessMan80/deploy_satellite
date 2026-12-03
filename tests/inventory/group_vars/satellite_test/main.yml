@@ -45,10 +45,10 @@ rhsm_activation_key: "test-activation-key"
 # satellite_test par le rôle subscription.
 manage_os_updates: false
 
-# Mot de passe admin factice (installer stubé) et fichier de réponses écrivable pour tester
-# l'idempotence (touch puis run → installer sauté).
+# Mot de passe admin factice (installer stubé) et répertoire de scénarios écrivable : les
+# suites y posent de faux marqueurs (.installed, last_scenario.yaml, satellite-answers.yaml).
 satellite_admin_password: "test-admin-pw"
-installer_answers_file: /tmp/satellite-answers-test.yaml
+installer_scenarios_dir: /tmp/satellite-scenarios-test
 
 # Miroir des vars communes de group_vars/all que le conteneur doit voir (le gardien de
 # symétrie vérifie all/ ⊆ ce double). Valeur neutre : le conteneur n'utilise pas le SSH.

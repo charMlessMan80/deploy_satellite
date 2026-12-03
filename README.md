@@ -49,7 +49,8 @@ modification si un prérequis manque.
 
 `deploy_satellite.yml` installe un Satellite **sur une VM vierge, une seule fois**. Le pré-vol
 (`preflight/check_pristine`) **refuse de tourner** si `satellite-installer` a déjà été exécuté
-(présence de `satellite-answers.yaml`). C'est une **sécurité dure** : elle empêche de relancer
+(présence de `.installed` ou de `last_scenario.yaml` dans `/etc/foreman-installer/scenarios.d/`
+— pas de `satellite-answers.yaml`, que le RPM livre avant tout run). C'est une **sécurité dure** : elle empêche de relancer
 l'installer sur un Satellite déjà configuré, l'un des scénarios les plus destructeurs.
 
 Conséquence assumée : **relancer `deploy_satellite.yml` sur une machine déjà installée échoue,

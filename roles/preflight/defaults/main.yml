@@ -7,5 +7,5 @@ pgsql_mount: /var/lib/pgsql
 # l'installation, il rend les publications de content views pénibles.
 disk_min_mbs: 80
 
-# installer_answers_file n'est plus défini ici : c'est une var commune
+# installer_scenarios_dir n'est pas défini ici : c'est une var commune
 # (inventory/group_vars/all) partagée avec le rôle satellite_installer.

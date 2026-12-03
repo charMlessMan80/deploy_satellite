@@ -125,9 +125,10 @@ Tous **bloquants**, sauf mention contraire :
   seed de qualif, qui est exactement l'accident à rendre impossible.
 - **CN/SAN du certificat == FQDN de l'environnement.** Un certificat de qualif posé sur la prod est
   une erreur silencieuse jusqu'au premier client qui refuse la connexion.
-- `satellite-installer` **jamais exécuté** : absence de
-  `/etc/foreman-installer/scenarios.d/satellite-answers.yaml`. S'il existe, la VM n'est pas vierge —
-  refuse de continuer plutôt que de tenter un nettoyage.
+- `satellite-installer` **jamais exécuté** : absence de `.installed` et de `last_scenario.yaml`
+  dans `/etc/foreman-installer/scenarios.d/`. Si l'un existe, la VM n'est pas vierge — refuse de
+  continuer plutôt que de tenter un nettoyage. **`satellite-answers.yaml` n'est PAS un marqueur** :
+  le RPM le livre, il existe dès l'installation du paquet.
 - Montages `/var/lib/pulp` et `/var/lib/pgsql` : présents, `fstype == xfs`, taille ≥ minimum,
   périphérique distinct de `/`
 - SELinux enforcing, crypto-policy DEFAULT

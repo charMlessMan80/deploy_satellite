@@ -3,7 +3,7 @@
 # contrôle dont on ne sait pas s'il bloque. » On force chaque condition d'échec couvrable
 # hors machine cible et on vérifie que le playbook échoue AVEC le bon message actionnable.
 #
-# Couverts ici : guard_simulate, check_pristine, check_placeholders, check_certificate.
+# Couverts ici : guard_simulate, check_pristine (3 cas), check_placeholders, check_certificate.
 # Non couverts (seed, dns, mounts, selinux/crypto, débit) : cf. tests/README.md, ils
 # nécessitent une VM/AD non représentable dans le conteneur de test.
 set -uo pipefail
@@ -23,8 +23,8 @@ if [[ ! -d "${REPO_ROOT}/tests/certs/test" || ! -d "${CERTS_WRONG}" ]]; then
 fi
 
 PROBE="$(mktemp /tmp/preflight_probe.XXXXXX.yml)"
-FAKE_ANSWERS="$(mktemp /tmp/satellite-answers.XXXXXX.yaml)"
-trap 'rm -f "${PROBE}" "${FAKE_ANSWERS}"' EXIT
+FAKE_SCEN="$(mktemp -d /tmp/satellite-scenarios.XXXXXX)"
+trap 'rm -f "${PROBE}"; rm -rf "${FAKE_SCEN}"' EXIT
 
 # Probe minimal : exécute le rôle sans become ni facts (les contrôles couvrables n'en
 # ont pas besoin ; les autres sont sautés sous simulate).
@@ -68,10 +68,25 @@ assert_fail "guard_simulate refuse simulate=true sur prod" \
   "simulate=true sur un inventaire réel" \
   -i "${PROD}" -e simulate=true -e ansible_connection=local
 
-# b) check_pristine : satellite-answers.yaml présent -> cible non vierge
-assert_fail "check_pristine refuse une cible déjà installée" \
+# b) check_pristine : marqueurs d'un run réel -> cible non vierge.
+#    b1) .installed (run réussi)
+rm -rf "${FAKE_SCEN:?}"/* "${FAKE_SCEN}"/.installed
+: > "${FAKE_SCEN}/.installed"
+assert_fail "check_pristine refuse une cible déjà installée (.installed)" \
   "satellite-installer a déjà tourné" \
-  -i "${CONTAINER}" -e ansible_connection=local -e installer_answers_file="${FAKE_ANSWERS}"
+  -i "${CONTAINER}" -e ansible_connection=local -e installer_scenarios_dir="${FAKE_SCEN}"
+#    b2) last_scenario.yaml seul, lien pendant (run réel commencé puis échoué)
+rm -f "${FAKE_SCEN}/.installed"
+ln -s "${FAKE_SCEN}/absent.yaml" "${FAKE_SCEN}/last_scenario.yaml"
+assert_fail "check_pristine refuse un run réel interrompu (last_scenario.yaml, lien pendant)" \
+  "last_scenario.yaml existe" \
+  -i "${CONTAINER}" -e ansible_connection=local -e installer_scenarios_dir="${FAKE_SCEN}"
+#    b3) satellite-answers.yaml SEUL (livré par le RPM) -> NE bloque PAS
+rm -f "${FAKE_SCEN}/last_scenario.yaml"
+: > "${FAKE_SCEN}/satellite-answers.yaml"
+assert_pass "check_pristine accepte satellite-answers.yaml seul (livré par le RPM)" \
+  -i "${CONTAINER}" -e ansible_connection=local -e installer_scenarios_dir="${FAKE_SCEN}"
+rm -f "${FAKE_SCEN}/satellite-answers.yaml"
 
 # c) check_placeholders : un <<...>> injecté -> refus
 assert_fail "check_placeholders refuse un placeholder non résolu" \

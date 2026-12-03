@@ -39,9 +39,9 @@ mapfile -t FILES < <(find inventory/group_vars tests/inventory/group_vars \
 # Ajouter une ligne au hasard pour faire taire ce test, c'est réarmer précisément le bug.
 ALLOWLIST=(
   /root/certs                                                    # dest certs sur le seed (all)
-  /etc/foreman-installer/scenarios.d/satellite-answers.yaml      # chemin fixe de l'OS (all)
+  /etc/foreman-installer/scenarios.d                             # répertoire fixe de l'installer (all)
   /tmp/satellite-certs-test                                      # dest éphémère du harnais
-  /tmp/satellite-answers-test.yaml                               # fichier réponses éphémère
+  /tmp/satellite-scenarios-test                                  # scénarios éphémères du harnais
 )
 
 # ── AUTO-CONTRÔLE DE L'ALLOWLIST ─────────────────────────────────────────────────────────

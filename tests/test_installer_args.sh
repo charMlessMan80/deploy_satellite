@@ -13,7 +13,7 @@ cd "${REPO_ROOT}"
 CONTAINER="tests/inventory/container.yml"
 LOG="tests/stubs/satellite-installer.log"
 RC_FILE="tests/stubs/.si_rc"
-ANSWERS="/tmp/satellite-answers-test.yaml"
+SCEN="/tmp/satellite-scenarios-test"   # = installer_scenarios_dir du double de test
 
 REQUIRED=(
   "--foreman-proxy-dns false"
@@ -37,7 +37,7 @@ FORBIDDEN=(
 )
 
 PROBE="$(mktemp /tmp/installer_probe.XXXXXX.yml)"
-trap 'rm -f "${PROBE}" "${RC_FILE}" "${ANSWERS}"' EXIT
+trap 'rm -f "${PROBE}" "${RC_FILE}"; rm -rf "${SCEN}"' EXIT
 cat > "${PROBE}" <<'EOF'
 - hosts: satellite_test
   gather_facts: false
@@ -50,7 +50,7 @@ fails=0
 
 check_env() {  # env_name
   local env="$1"
-  rm -f "${LOG}" "${ANSWERS}"
+  rm -f "${LOG}"; rm -rf "${SCEN}"; mkdir -p "${SCEN}"
   ansible-playbook "${PROBE}" -i "${CONTAINER}" -e ansible_connection=local -e "env_name=${env}" \
     >/dev/null 2>&1
   # --noop systématique
@@ -87,19 +87,38 @@ check_env() {  # env_name
 check_env prod
 check_env qual
 
-# ---- idempotence : answers présent -> installer NON relancé ----
-rm -f "${LOG}"
-: > "${ANSWERS}"   # simule une install déjà faite
-ansible-playbook "${PROBE}" -i "${CONTAINER}" -e ansible_connection=local >/dev/null 2>&1
-if [[ ! -s "${LOG}" ]]; then
-  echo "OK  : idempotence — installer non relancé quand answers existe"
+# ---- idempotence : .installed présent -> installer NON relancé, rôle vert ----
+rm -f "${LOG}"; rm -rf "${SCEN}"; mkdir -p "${SCEN}"
+: > "${SCEN}/.installed"; ln -s satellite.yaml "${SCEN}/last_scenario.yaml"   # run réussi simulé
+ansible-playbook "${PROBE}" -i "${CONTAINER}" -e ansible_connection=local >/dev/null 2>&1; rc=$?
+if [[ ${rc} -eq 0 && ! -s "${LOG}" ]]; then
+  echo "OK  : idempotence — installer non relancé quand .installed existe"
 else
-  echo "KO  : installer relancé malgré answers présent"; cat "${LOG}"; fails=$((fails + 1))
+  echo "KO  : installer relancé (ou rôle en échec rc=${rc}) malgré .installed"; cat "${LOG}" 2>/dev/null; fails=$((fails + 1))
 fi
-rm -f "${ANSWERS}"
+
+# ---- run réel interrompu : last_scenario.yaml sans .installed -> refus explicite ----
+rm -f "${LOG}"; rm -rf "${SCEN}"; mkdir -p "${SCEN}"
+ln -s satellite.yaml "${SCEN}/last_scenario.yaml"
+out="$(ansible-playbook "${PROBE}" -i "${CONTAINER}" -e ansible_connection=local 2>&1)"; rc=$?
+if [[ ${rc} -ne 0 && ! -s "${LOG}" ]] && grep -qF "a commencé puis échoué" <<<"${out}"; then
+  echo "OK  (échec attendu) : run réel interrompu -> refus, installer non relancé"
+else
+  echo "KO  : run interrompu non détecté (rc=${rc})"; fails=$((fails + 1))
+fi
+
+# ---- satellite-answers.yaml SEUL (livré par le RPM) -> l'installer TOURNE ----
+rm -f "${LOG}"; rm -rf "${SCEN}"; mkdir -p "${SCEN}"
+: > "${SCEN}/satellite-answers.yaml"
+ansible-playbook "${PROBE}" -i "${CONTAINER}" -e ansible_connection=local >/dev/null 2>&1; rc=$?
+if [[ ${rc} -eq 0 ]] && [[ "$(grep -c "satellite-installer " "${LOG}" 2>/dev/null)" -eq 2 ]]; then
+  echo "OK  : satellite-answers.yaml seul ne fait PAS sauter l'installer"
+else
+  echo "KO  : installer sauté (ou en échec rc=${rc}) avec satellite-answers.yaml seul"; fails=$((fails + 1))
+fi
 
 # ---- échec bloquant : satellite-installer rc=1 -> le rôle s'arrête ----
-rm -f "${LOG}" "${ANSWERS}"
+rm -f "${LOG}"; rm -rf "${SCEN}"; mkdir -p "${SCEN}"
 echo 1 > "${RC_FILE}"
 ansible-playbook "${PROBE}" -i "${CONTAINER}" -e ansible_connection=local >/dev/null 2>&1; rc=$?
 rm -f "${RC_FILE}"
