@@ -9,8 +9,9 @@ inventory/group_vars/*/99-site.yml
 # Secrets — le vault n'est jamais commis, seul vault.yml.example l'est (commun + per-env)
 inventory/group_vars/*/vault.yml
 
-# Artefacts Ansible
+# Artefacts Ansible (dont le cache d'ansible-lint)
 *.retry
+.ansible/
 collections/
 
 # Sorties des stubs de test (journaux d'arguments) et fichiers de contrôle du code retour

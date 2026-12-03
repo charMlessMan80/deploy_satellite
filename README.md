@@ -65,8 +65,9 @@ volontairement.** Ce n'est pas un bug à contourner.
 - Pour **reconfigurer** un Satellite existant : passer par `satellite-installer` directement,
   hors de ce dépôt.
 
-L'idempotence existe **au niveau de chaque rôle** (`os_prep`, `certificates`, `subscription`
-ne rapportent aucun `changed` à re-application isolée), pas au niveau du playbook complet.
+L'idempotence existe **au niveau de chaque rôle** — aucun `changed` à re-application isolée :
+`certificates`, `subscription`, `storage` testés dans le conteneur, `os_prep` vérifié sur la VM —
+pas au niveau du playbook complet.
 
 > **Première VM ? Lis [docs/FIRST-DEPLOY.md](docs/FIRST-DEPLOY.md).** C'est la check-list
 > ordonnée de tout ce que le harnais hors-ligne ne peut pas prouver et qu'il faut vérifier à
@@ -79,7 +80,8 @@ Tout est validable hors ligne. Voir [tests/README.md](tests/README.md) pour le d
 tableau de couverture (ce qui est testé, et ce qui ne l'est pas).
 
 ```bash
-make test          # symétrie des vars + preflight + certificates
+make test          # toutes les suites, dans le conteneur AlmaLinux 9 / ansible-core 2.14
+make lint          # yamllint + ansible-lint + syntax-check
 make help          # liste des cibles
 ```
 

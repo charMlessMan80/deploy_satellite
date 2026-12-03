@@ -130,9 +130,10 @@ hôtes. Sur-allouer les workers Puma/Dynflow dégrade les performances. Ne propo
 10. **XFS obligatoire** sur `/var/lib/pulp` — ext4 sature les inodes à cause des liens symboliques
     de Pulp. Contrôle bloquant.
 
-11. **Aucun agent de sécurité tiers ni durcissement non-Red Hat avant l'installation.** Le rôle
-    `hardening` existe mais n'est **pas appelé par défaut** : il tourne après validation et
-    sauvegarde.
+11. **Aucun agent de sécurité tiers ni durcissement non-Red Hat avant l'installation** (doc 6.19 :
+    « without third-party configurations or software … including hardening »). Ce dépôt ne
+    contient **aucun** rôle de durcissement : un durcissement éventuel se fait après validation
+    complète et sauvegarde, hors de ce dépôt.
 
 12. **Certificats custom dès le premier run**, validés par `katello-certs-check`. Les remplacer
     après coup impose de régénérer les certificats de tous les clients.
@@ -188,11 +189,20 @@ Le dépôt doit être validable sans machine cible.
   (`tests/lib/require_container.sh`). UBI 9 a été abandonné : il ne fournit pas tous les
   paquets nécessaires.
 - **Stubs** (`tests/stubs/`) : faux `satellite-installer`, `satellite-maintain`,
-  `subscription-manager`, `katello-certs-check` qui **journalisent leurs arguments** et renvoient un
-  code de sortie configurable. Activés par `simulate: true` + `PATH` préfixé.
+  `subscription-manager`, `katello-certs-check`, commandes disque (`storage-stub`), `chronyc`,
+  et stubs transparents (`hostname`, `locale`, `getent`) qui **journalisent leurs arguments** et
+  renvoient un code ou une sortie configurable. Activés par `simulate: true` + `PATH` préfixé.
+  Faux services HTTPS (`tests/fixtures/`) : HPAM et API Foreman, PKI de test.
 - **`test_installer_args.sh`** : assertions sur la ligne `satellite-installer` générée, **pour les
   deux environnements**. C'est le test qui compte le plus.
-- **`test_placeholders.sh`**, **`test_no_secrets.sh`**.
+- **Suites obligatoires** (liste canonique : `tests/run_all.sh`, ROUGE si l'une manque) :
+  variables (`test_vars_symmetry`, `test_site_vars`), `test_preflight_negatives` (chaque
+  contrôle bloquant), `test_certificates`, `test_subscription`, `test_installer_args`,
+  `test_post_checks`, `test_hpam_read`, `test_storage`, `test_pretask_blocking`,
+  `test_no_secrets`, `test_no_devpaths`, `test_history_clean` (motifs locaux, jamais commis).
+  Il n'y a **pas** de `test_placeholders.sh` : les placeholders et variables vides sont refusés
+  au déploiement par le preflight (`check_site_vars`, `check_placeholders`), et
+  `test_site_vars.sh` prouve que les fichiers versionnés n'en portent aucune valeur.
 
 Si `--check` est structurellement impossible sur une tâche, `check_mode: false` **avec un
 commentaire justifiant ce cas précis**. Pas de `check_mode` posé au hasard pour faire taire une
@@ -226,8 +236,9 @@ erreur.
 ## Définition du terminé
 
 - [ ] `./lint.sh` passe
-- [ ] **Idempotence par rôle** : `os_prep`, `certificates`, `subscription` ne rapportent aucun
-      `changed` à re-application isolée sur le conteneur
+- [ ] **Idempotence par rôle** : `certificates`, `subscription`, `storage` ne rapportent aucun
+      `changed` à re-application isolée dans le conteneur (testé) ; `os_prep` (`hostname`
+      exige systemd, absent du conteneur) est vérifié sur la VM (FIRST-DEPLOY)
 - [ ] **`deploy_satellite.yml` complet : NON idempotent par conception** — un second run échoue
       proprement à `preflight/check_pristine`, avec un `fail_msg` qui explique que c'est voulu et
       pointe vers le rebuild (VM neuve), pas vers le désarmement du contrôle
@@ -235,3 +246,4 @@ erreur.
 - [ ] `preflight` échoue proprement sur chacun de ses contrôles bloquants (testé)
 - [ ] Aucun secret ni valeur d'infra réelle dans le dépôt
 - [ ] README : déployer la qualif d'abord, la prod ensuite ; greenfield one-shot documenté
+- [ ] Aucune valeur réelle dans l'historique (`test_history_clean.sh` avec la liste locale)

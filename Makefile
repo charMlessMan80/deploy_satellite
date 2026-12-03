@@ -44,6 +44,18 @@ test-post-checks: ## Santé/services bloquants du rôle post_checks
 test-hpam: ## Rôle hpam_read contre un faux serveur HPAM (HTTPS local)
 	@$(RUN_IN_CONTAINER) tests/test_hpam_read.sh
 
+.PHONY: test-storage
+test-storage: ## Rôle storage / playbooks/storage.yml (disque fictif, stubs)
+	@$(RUN_IN_CONTAINER) tests/test_storage.sh
+
+.PHONY: test-site-vars
+test-site-vars: ## Variables du site : 99-site.yml ignoré, prod et qual sans divergence
+	@$(RUN_IN_CONTAINER) tests/test_site_vars.sh
+
+.PHONY: test-history
+test-history: ## Aucune valeur réelle dans l'arbre ni l'historique (liste locale)
+	@$(RUN_IN_CONTAINER) tests/test_history_clean.sh
+
 .PHONY: test-blocking
 test-blocking: ## Preuve que preflight en pre_tasks bloque la section roles:
 	@$(RUN_IN_CONTAINER) tests/test_pretask_blocking.sh
@@ -63,6 +75,10 @@ preflight-qual: ## Pré-vol qualification (via run.sh, depuis la racine)
 .PHONY: preflight-prod
 preflight-prod: ## Pré-vol production (via run.sh, depuis la racine)
 	@./run.sh playbooks/preflight.yml -i inventory/prod.yml
+
+.PHONY: storage-qual
+storage-qual: ## Stockage qualification : SIMULATION (exécution : voir docs/FIRST-DEPLOY.md)
+	@./run.sh playbooks/storage.yml -i inventory/qual.yml
 
 .PHONY: deploy-qual
 deploy-qual: ## Déploiement qualification (greenfield, via run.sh)

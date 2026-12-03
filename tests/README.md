@@ -13,7 +13,9 @@ le poste, ou avec un autre ansible-core, une suite **refuse** de tourner
 
 ```bash
 make test                  # toutes les suites obligatoires (tests/run_all.sh, en conteneur)
-make test-preflight        # une suite (même chose pour test-certificates, test-installer…)
+make test-preflight        # une suite ; aussi : test-certificates, test-subscription,
+                           # test-installer, test-post-checks, test-hpam, test-storage,
+                           # test-site-vars, test-history, test-vars, test-blocking
 bash tests/run_in_container.sh tests/test_x.sh   # équivalent direct
 make lint                  # yamllint + ansible-lint + syntax-check (sur le poste)
 ```
@@ -63,7 +65,8 @@ sautés. Le tableau dit explicitement ce qui est couvert.
 
 | Tâche | Testé positif | Testé négatif | Non couvert — pourquoi |
 |---|:---:|:---:|---|
-| `register` (ligne construite) | oui (`--org`/`--activationkey` via stub) | — | **Register RÉEL non couvert** : nécessite le réseau CDN Red Hat. |
+| `register` (ligne construite) | oui (`--org`/`--activationkey` via stub) | oui (cible non enregistrée sans clé → refus, aucun register) | **Register RÉEL non couvert** : nécessite le réseau CDN Red Hat. |
+| idempotence (cible déjà enregistrée, 4 repos actifs) | oui (`changed=0`, ni register ni repos) | — | — |
 | activation des 4 repos | oui (4 repos exacts, ni plus ni moins) | — | — |
 | `subscription-manager status` (bloquant) | oui (rc=0) | oui (stub rc=1 → arrêt) | — |
 | `dnf update` (`*` latest) | non | — | **Non couvert** : mise à jour réelle, gardée par `manage_os_updates` (false sur le conteneur sans repos, verrouillé hors harnais). |

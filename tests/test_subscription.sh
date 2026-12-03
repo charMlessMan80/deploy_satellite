@@ -67,6 +67,29 @@ else
   echo "KO  : ${enabled_count} repos activés au lieu de ${#REPOS[@]}"; fails=$((fails + 1))
 fi
 
+# ---- idempotence : cible déjà enregistrée, 4 repos déjà actifs -> changed=0 ----
+#      (état réel après la préparation du serveur ; secrets RHSM non fournis : inutiles)
+echo 0 > tests/stubs/.sm_identity_rc; printf '%s\n' "${REPOS[@]}" > tests/stubs/.sm_enabled
+rm -f "${LOG}"
+out="$(ansible-playbook "${PROBE}" -i "${CONTAINER}" -e ansible_connection=local \
+  -e "rhsm_activation_key=''" -e "rhsm_org_id=''" 2>&1)"; rc=$?
+chg="$(sed -n 's/.*satellite-test *:.* changed=\([0-9]*\).*/\1/p' <<<"${out}" | tail -1)"
+if [[ ${rc} -eq 0 && "${chg}" == "0" ]] && ! grep -qE ' (register|repos --disable)' "${LOG}"; then
+  echo "OK  : re-application isolée sur cible enregistrée : changed=0, ni register ni repos"
+else
+  echo "KO  : subscription non idempotent (rc=${rc}, changed=${chg})"; fails=$((fails + 1))
+fi
+rm -f tests/stubs/.sm_identity_rc tests/stubs/.sm_enabled
+
+# ---- cible NON enregistrée sans clé d'activation -> refus explicite avant register ----
+rm -f "${LOG}"
+out="$(ansible-playbook "${PROBE}" -i "${CONTAINER}" -e ansible_connection=local -e "rhsm_activation_key=''" 2>&1)"; rc=$?
+if [[ ${rc} -ne 0 ]] && grep -qF "obligatoires pour l'enregistrer" <<<"${out}" && ! grep -q ' register' "${LOG}"; then
+  echo "OK  (échec attendu) : cible non enregistrée sans clé -> refus, aucun register"
+else
+  echo "KO  : register tenté sans clé (rc=${rc})"; fails=$((fails + 1))
+fi
+
 # ---- cas négatif : statut non conforme -> arrêt ----
 echo 1 > "${STATUS_RC}"
 out="$(ansible-playbook "${PROBE}" -i "${CONTAINER}" -e ansible_connection=local 2>&1)"; rc=$?
