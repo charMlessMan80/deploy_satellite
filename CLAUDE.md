@@ -88,8 +88,12 @@ hôtes. Sur-allouer les workers Puma/Dynflow dégrade les performances. Ne propo
 6. **Aucun secret dans le dépôt.** Pas de mot de passe, pas de clé privée, pas de valeur
    d'infrastructure réelle. Fournis `vault.yml.example`, jamais `vault.yml`.
 
-7. **Les certificats PKI sont déposés hors dépôt**, sur le seed, en `0600` root :
-   `<</etc/ansible/certs/{{ env_name }}/>>{server.crt, server.key, ca-bundle.crt}`.
+7. **Le certificat serveur est un PFX (PKCS#12) fourni par la PKI, déposé hors dépôt sur le
+   seed** : chemin donné par `satellite_pfx_path` (par environnement, sans valeur par défaut),
+   fichier appartenant au compte qui lance le playbook, en `0600`, dans un répertoire en `0700`
+   — le preflight échoue sinon. Son mot de passe est lu dans **HPAM** (jamais stocké), passé à
+   openssl par stdin, jamais en argument ni en variable d'environnement. L'extraction (clé,
+   certificat, chaîne intermédiaire + racine) se fait **sur la cible**, fichiers en `0600` root.
    Une clé privée dans Git, même chiffrée, voyage partout où le dépôt va. **Le vault ne contient que
    des mots de passe.**
 
@@ -123,8 +127,11 @@ Tous **bloquants**, sauf mention contraire :
   de contrôle (`hostname -f` délégué à `localhost`) à `expected_seed` défini en `group_vars`. Une
   variable `seed_node` documentaire ne suffit pas — elle n'empêche pas de lancer la prod depuis le
   seed de qualif, qui est exactement l'accident à rendre impossible.
-- **CN/SAN du certificat == FQDN de l'environnement.** Un certificat de qualif posé sur la prod est
-  une erreur silencieuse jusqu'au premier client qui refuse la connexion.
+- **PFX conforme** : droits (compte courant, `0600`, répertoire `0700`), déchiffrable avec le
+  secret HPAM, clé ↔ certificat, **SAN contenant exactement le FQDN et l'alias** (et le CN),
+  chaîne intermédiaire + racine qui vérifie le certificat, non expiré. Un certificat de qualif
+  posé sur la prod est une erreur silencieuse jusqu'au premier client qui refuse la connexion.
+  `satellite_fqdn` est toujours le nom du serveur, jamais l'alias.
 - `satellite-installer` **jamais exécuté** : absence de `.installed` et de `last_scenario.yaml`
   dans `/etc/foreman-installer/scenarios.d/`. Si l'un existe, la VM n'est pas vierge — refuse de
   continuer plutôt que de tenter un nettoyage. **`satellite-answers.yaml` n'est PAS un marqueur** :

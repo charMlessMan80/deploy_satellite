@@ -12,15 +12,11 @@ source "${REPO_ROOT}/tests/lib/require_container.sh"
 cd "${REPO_ROOT}"
 
 CONTAINER="tests/inventory/container.yml"
-CERTS="tests/certs/hpam"
-[[ -f "${CERTS}/server.crt" ]] || { echo "Certs de test absents — make test-certs" >&2; exit 2; }
-
-LOG="$(mktemp /tmp/fake_hpam.XXXXXX.log)"
+source tests/lib/fake_hpam.sh
 PROBE="$(mktemp /tmp/hpam_probe.XXXXXX.yml)"
-python3 tests/fixtures/fake_hpam.py 18443 "${CERTS}/server.crt" "${CERTS}/server.key" "${LOG}" &
-SRV=$!
-trap 'kill "${SRV}" 2>/dev/null; rm -f "${PROBE}" "${LOG}"' EXIT
-for _ in $(seq 50); do (exec 3<>/dev/tcp/127.0.0.1/18443) 2>/dev/null && break; sleep 0.1; done
+trap 'stop_fake_hpam; rm -f "${PROBE}"' EXIT
+start_fake_hpam
+LOG="${FAKE_HPAM_LOG}"
 
 cat > "${PROBE}" <<'YML'
 - hosts: satellite_test

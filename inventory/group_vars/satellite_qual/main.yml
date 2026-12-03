@@ -11,6 +11,20 @@ hpam_environment_code: "Q"
 # à l'hôte de inventory/qual.yml et au CN/SAN du certificat.
 satellite_fqdn: "<<satellite-qual.example.com>>"
 
+# Alias du serveur (nom supplémentaire, présent dans le SAN du certificat). Le serveur
+# reste TOUJOURS identifié par satellite_fqdn ; l'alias sert à l'accès humain (interface
+# web). Obligatoire. Vide ici : valeur du site hors du dépôt public.
+satellite_alias: ""
+
+# PFX (PKCS#12) fourni par la PKI, sur le NŒUD DE CONTRÔLE : chemin, propriétaire = compte
+# qui lance le playbook, 0600, dans un répertoire 0700 (vérifié par le preflight). Aucune
+# valeur par défaut : vide ici, valeur du site hors du dépôt public.
+satellite_pfx_path: ""
+
+# Secret HPAM qui contient le mot de passe du PFX : titre COMPLET exact et dossier.
+satellite_pfx_password_hpam_title: ""
+satellite_pfx_password_hpam_folder: ""
+
 # Seed ansible-core de qualification.
 expected_seed: "<<seed-qual.example.com>>"
 

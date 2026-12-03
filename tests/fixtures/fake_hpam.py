@@ -8,6 +8,7 @@ Ne renvoie que des secrets FACTICES. Comportement piloté par le titre demandé 
   dup-title              -> 2 secrets de même titre exact (ambigu)
   prefix                 -> 1 secret dont le titre COMMENCE par « prefix » (pas exact)
   empty-pass             -> 1 secret exact au mot de passe vide
+  satellite-test-pfx     -> mot de passe des PFX de test
   autre                  -> aucun résultat
 Chaque requête est journalisée (méthode + chemin) dans LOG, pour vérifier la déconnexion.
 """
@@ -25,11 +26,14 @@ SECRETS = {
     "dup-title": [{"Id": "103", "Title": "dup-title"}, {"Id": "104", "Title": "dup-title"}],
     "prefix": [{"Id": "105", "Title": "prefix-and-more"}],
     "empty-pass": [{"Id": "106", "Title": "empty-pass"}],
+    "satellite-test-pfx": [{"Id": "107", "Title": "satellite-test-pfx"}],
 }
 DETAILS = {
     "101": {"Username": "svc-test", "Password": "FAKE-HPAM-SECRET-101"},
     "102": {"Username": "svc-test", "Password": "FAKE-HPAM-SECRET-102"},
     "106": {"Username": "svc-test", "Password": ""},
+    # Mot de passe FACTICE des PFX de test : identique à TEST_PFX_PASSWORD (gen_test_certs.sh).
+    "107": {"Username": "", "Password": "test-pfx-password"},
 }
 
 

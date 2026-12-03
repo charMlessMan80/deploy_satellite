@@ -35,19 +35,23 @@ sautés. Le tableau dit explicitement ce qui est couvert.
 | `guard_simulate`        | oui (happy path) | oui (`simulate=true` sur `prod.yml`) | — |
 | `check_seed`            | non | non | Sauté sous `simulate`. Dépend du `hostname -f` réel du seed, non représentable hors infra. |
 | `check_dns` (A + PTR)   | non | non | Sauté sous `simulate`. Nécessite le DNS de l'AD, absent du poste de dev. |
-| `check_certificate`     | oui | oui (mauvais CN/SAN) | — |
+| `check_certificate` (PFX) | oui (moderne ; ancien format signalé) | oui (FQDN absent, alias absent, sans racine, clé non appariée, non PKCS#12, mauvais mot de passe, secret introuvable, alias = FQDN, alias vide, PFX 0644, répertoire 0755, autre propriétaire, PFX absent) | Vrai PFX de la PKI et vrai HPAM : sur le seed. |
 | `check_pristine`        | oui (absence ; `satellite-answers.yaml` seul accepté) | oui (`.installed` ; `last_scenario.yaml` lien pendant) | Les marqueurs viennent du code amont : à confirmer sur la VM. |
 | `check_mounts`          | non | non | Sauté sous `simulate`. XFS/LVM dédiés non représentables dans le conteneur. |
 | `check_selinux_crypto`  | non | non | Sauté sous `simulate`. SELinux non exposé dans un conteneur comme sur une VM. |
 | `check_placeholders` (vars + secrets vault) | oui | oui (`<<...>>` sur une var ET sur un secret vault) | — |
 | `check_disk_throughput` | non | n/a | Avertissement, jamais bloquant. Sauté sous `simulate`. |
 
-### Rôle `certificates`
+### Rôle `certificates` (PFX factices de `tests/gen_test_certs.sh`, faux HPAM)
 
 | Tâche | Testé positif | Testé négatif | Non couvert — pourquoi |
 |---|:---:|:---:|---|
-| pose des certs (0600) | oui | — | — |
-| `katello-certs-check` **non** appelé ici | oui | — | Il est livré par le paquet : il tourne dans `satellite_installer`. |
+| extraction sur la cible : clé PKCS#8 non chiffrée, certificat, chaîne intermédiaire + racine | oui | — | — |
+| fichiers 0600 root, répertoire 0700 ; droits dégradés corrigés | oui | — | — |
+| idempotence (second passage `changed=0`) | oui | — | — |
+| PFX à l'ancien format (`-legacy`) extrait et signalé | oui | — | `-legacy` sur la vraie cible RHEL 9 : à vérifier sur la VM. |
+| mauvais mot de passe ; clé non appariée (rien n'est écrit) | — | oui | — |
+| aucun mot de passe ni clé privée en sortie `-vvv` | oui | — | — |
 
 ### Rôle `subscription`
 
@@ -163,6 +167,10 @@ Ce garde-fou est lui-même testé (cas négatif ci-dessus).
 
 ## Certificats de test
 
-`make test-certs` génère `tests/certs/{test,wrong}/` (CN/SAN `test-satellite.invalid` et
-`wrong-satellite.invalid`). Jamais commis (`.gitignore`) : un cert jetable dans Git finit
-copié ailleurs. Le cas `wrong` prouve que `check_certificate` bloque un cert au mauvais CN.
+`tests/gen_test_certs.sh` (lancé automatiquement par `make test`) fabrique une PKI **factice**
+à trois niveaux (racine → intermédiaire → serveur) et des PFX au mot de passe factice servi
+par le faux HPAM : `test/` (conforme, plus une variante à l'ancien format), `wrong/`,
+`noalias/`, `noroot/`, `mismatch/` (clé non appariée, fabriquée par substitution d'un
+certificat jumeau dans un PFX sans chiffrement), `garbage/`, et le certificat du faux HPAM.
+Jamais commis (`.gitignore`) : un certificat jetable dans Git finit copié ailleurs. Aucun vrai
+certificat ni vrai secret n'entre dans le harnais.

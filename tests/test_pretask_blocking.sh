@@ -19,8 +19,11 @@ export ANSIBLE_ROLES_PATH="${REPO_ROOT}/roles:${REPO_ROOT}/tests/roles"
 CONTAINER="tests/inventory/container.yml"
 SENTINEL="/tmp/deploy_marker_ran"
 
+# Le preflight lit le mot de passe du PFX dans HPAM : faux serveur requis.
+source tests/lib/fake_hpam.sh
 PROBE="$(mktemp /tmp/blocking_probe.XXXXXX.yml)"
-trap 'rm -f "${PROBE}" "${SENTINEL}"' EXIT
+trap 'stop_fake_hpam; rm -f "${PROBE}" "${SENTINEL}"' EXIT
+start_fake_hpam
 cat > "${PROBE}" <<'EOF'
 - hosts: satellite_test
   gather_facts: false

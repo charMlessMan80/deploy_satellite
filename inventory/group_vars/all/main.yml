@@ -19,10 +19,9 @@ ad_dc_ntp_servers:
   - "<<dc1.example.com>>"
   - "<<dc2.example.com>>"
 
-# Certificats PKI. Source : déposés hors dépôt sur le seed en 0600 root (jamais dans Git).
-# Destination : recopiés sur la cible pour satellite-installer. Vars communes car partagées
-# par les rôles preflight (lecture CN/SAN) et certificates (pose + katello-certs-check).
-certs_src_dir: "/etc/ansible/certs/{{ env_name }}"
+# Certificats : le PFX (satellite_pfx_path, par environnement) est extrait sur la cible dans
+# ce répertoire (0700 root) pour satellite-installer. Var commune : certificates y écrit,
+# satellite_installer y lit.
 certs_dest_dir: /root/certs
 
 # Org ID du compte Red Hat pour l'enregistrement RHSM. Commun aux deux environnements

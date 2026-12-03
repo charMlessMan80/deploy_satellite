@@ -20,10 +20,12 @@ Règles qui ne changent pas :
 Rien de tout ceci n'est testable hors ligne — le pré-vol le vérifiera, mais autant l'avoir
 préparé.
 
-1. **Certificats PKI déposés hors dépôt**, en `0600` root :
-   `/etc/ansible/certs/<env>/{server.crt,server.key,ca-bundle.crt}`.
-   🔎 `openssl x509 -in .../server.crt -noout -subject -ext subjectAltName` → CN/SAN == FQDN
-   de l'environnement.
+1. **PFX de la PKI déposé hors dépôt** sur le seed, au chemin `satellite_pfx_path` : fichier
+   du compte qui lance le playbook, `chmod 0600`, dans un répertoire `chmod 0700`. Son mot de
+   passe est dans HPAM (titre complet exact et dossier : `satellite_pfx_password_hpam_*`).
+   🔎 le preflight lit le PFX en mémoire et vérifie SAN (FQDN **et** alias), clé, chaîne
+   intermédiaire + racine, validité ; il **signale** un PFX à l'ancien format (`-legacy`).
+   🔎 ticket Kerberos valide sur le seed (`klist`) pour la lecture HPAM.
 2. **Vault rempli et chiffré** : `inventory/group_vars/all/vault.yml` +
    `inventory/group_vars/satellite_{prod,qual}/vault.yml` (copiés des `.example`, complétés,
    `ansible-vault encrypt`). Aucun `<<...>>` restant.
@@ -73,8 +75,12 @@ l'ordre, les étapes ci-dessous — chacune **non couverte hors ligne**.
 
 ### 2b. `certificates`
 
-- Certs posés `/root/certs` en `0600`. (`katello-certs-check` n'est plus ici : il est livré
-  par le paquet `satellite` et tourne dans `satellite_installer`, voir 2d.)
+- PFX copié puis extrait sur la cible dans `/root/certs` (`0700`) : `server.key`,
+  `server.crt`, `ca-bundle.crt` en `0600` root. 🔎 `ls -la /root/certs`.
+  (`katello-certs-check` n'est pas ici : il est livré par le paquet `satellite` et tourne
+  dans `satellite_installer`, voir 2d.)
+- 🧩 Si le preflight a signalé un PFX à l'ancien format : l'extraction `-legacy` a-t-elle
+  réussi sur la cible (fournisseur legacy d'openssl présent sur RHEL 9) ?
 
 ### 2c. `subscription` — exige le réseau CDN (jamais testé réel)
 

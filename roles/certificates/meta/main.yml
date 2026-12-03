@@ -4,7 +4,8 @@ galaxy_info:
   namespace: satellite_deploy
   author: satellite-deploy
   description: >-
-    Pose les certificats PKI (déposés hors dépôt sur le seed) sur la cible. La validation
+    Copie le PFX fourni par la PKI du nœud de contrôle vers la cible et l'y extrait
+    (clé, certificat, chaîne en 0600 root), mot de passe lu dans HPAM et passé par stdin.
     katello-certs-check a lieu dans satellite_installer, après l'installation du paquet.
   license: MIT
   min_ansible_version: "2.14"

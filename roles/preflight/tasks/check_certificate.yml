@@ -1,35 +1,152 @@
 ---
-# CN/SAN == FQDN de l'environnement. Contrôle exécuté MÊME sous simulate : c'est l'un
-# des plus utiles (un cert de qualif posé sur la prod = panne silencieuse au premier
-# client), et le harnais génère un cert dont le CN vaut test-satellite.invalid pour
-# l'exercer réellement (cas positif ET négatif). Le certificat est lu sur le seed
-# (nœud de contrôle), là où il est déposé hors dépôt.
-- name: "Sujet et SAN du certificat serveur"
-  ansible.builtin.command: >-
-    openssl x509 -in {{ certs_src_dir }}/server.crt -noout -subject -ext subjectAltName
-  delegate_to: localhost
-  become: false
-  run_once: true
-  changed_when: false
-  check_mode: false   # lecture du certificat
-  register: preflight_cert
-  failed_when: false
+# Certificat serveur, fourni par la PKI en PFX (PKCS#12) et déposé sur le NŒUD DE CONTRÔLE
+# hors dépôt. Tout ce fichier s'exécute sur le nœud de contrôle (delegate_to localhost) et
+# n'écrit AUCUN fichier : le PFX est lu en mémoire par roles/certificates/files/pfx_tool.sh
+# (même outil que l'extraction sur la cible : une seule logique de lecture du PFX).
+# Contrôle actif même sous simulate : le harnais fournit une PKI de test complète.
+#
+# Contrôles bloquants : variables renseignées ; PFX appartenant au compte qui lance le
+# playbook, en 0600, dans un répertoire en 0700 ; mot de passe (lu dans HPAM) qui déchiffre
+# le PFX ; clé ↔ certificat ; SAN contenant EXACTEMENT le FQDN et l'alias (et le CN) ;
+# chaîne intermédiaire + racine qui vérifie le certificat ; certificat non expiré.
 
-- name: "Le certificat doit être lisible"
+- name: "Certificat : variables renseignées"
   ansible.builtin.assert:
-    that: preflight_cert.rc == 0
+    that:
+      - (satellite_pfx_path | default('') | length) > 0
+      - (satellite_alias | default('') | length) > 0
+      - (satellite_pfx_password_hpam_title | default('') | length) > 0
+      - (satellite_pfx_password_hpam_folder | default('') | length) > 0
+      - satellite_alias != satellite_fqdn
     fail_msg: >-
-      Certificat introuvable ou illisible : {{ certs_src_dir }}/server.crt. Dépose
-      {server.crt, server.key, ca-bundle.crt} en 0600 root sur le seed avant l'installation.
+      satellite_pfx_path, satellite_alias, satellite_pfx_password_hpam_title et
+      satellite_pfx_password_hpam_folder sont obligatoires (variables du site, hors dépôt),
+      et l'alias doit différer du FQDN ({{ satellite_fqdn }} : nom du serveur, jamais l'alias).
     quiet: true
 
-- name: "Le CN/SAN du certificat doit correspondre au FQDN"
+- name: "Certificat : propriétaire et droits du PFX et de son répertoire"
+  ansible.builtin.stat:
+    path: "{{ item }}"
+    follow: false
+  loop:
+    - "{{ satellite_pfx_path }}"
+    - "{{ satellite_pfx_path | dirname }}"
+  delegate_to: localhost
+  become: false
+  register: _preflight_pfx_stat
+
+- name: "Certificat : le PFX doit appartenir au compte qui lance le playbook, 0600, répertoire 0700"
   ansible.builtin.assert:
-    that: satellite_fqdn in preflight_cert.stdout
+    that:
+      - _pfx.exists and _pfx.isreg
+      - _pfx.pw_name == _me and _pfx.mode == '0600'
+      - _dir.exists and _dir.isdir
+      - _dir.pw_name == _me and _dir.mode == '0700'
     fail_msg: >-
-      Le certificat de {{ certs_src_dir }} ne mentionne pas {{ satellite_fqdn }}
-      (lu : {{ preflight_cert.stdout | default('néant') }}). Certificat du mauvais
-      environnement — un cert de qualif sur la prod casse le premier client. Regénère
-      le certificat avec le bon CN/SAN.
-    success_msg: "Certificat cohérent avec {{ satellite_fqdn }}."
+      PFX {{ satellite_pfx_path }} : attendu fichier régulier de {{ _me }} en 0600, dans un
+      répertoire de {{ _me }} en 0700. Trouvé : fichier {{ 'absent' if not _pfx.exists else
+      (_pfx.pw_name | default('?')) ~ ' ' ~ (_pfx.mode | default('?')) }}, répertoire
+      {{ 'absent' if not _dir.exists else (_dir.pw_name | default('?')) ~ ' ' ~ (_dir.mode | default('?')) }}.
+      Corrige : chown {{ _me }} + chmod 0600 sur le PFX, chmod 0700 sur son répertoire.
+    quiet: true
+  vars:
+    _me: "{{ lookup('ansible.builtin.pipe', 'id -un') }}"
+    _pfx: "{{ _preflight_pfx_stat.results[0].stat }}"
+    _dir: "{{ _preflight_pfx_stat.results[1].stat }}"
+
+- name: "Certificat : mot de passe du PFX lu dans HPAM"
+  ansible.builtin.include_role:
+    name: hpam_read
+  vars:
+    hpam_read_secret_title: "{{ satellite_pfx_password_hpam_title }}"
+    hpam_read_folder_path: "{{ satellite_pfx_password_hpam_folder }}"
+    hpam_read_purpose: "mot de passe du PFX"
+
+# Conservé pour le rôle certificates (même play) : hpam_read_result sera réutilisé par
+# d'autres lectures. Fact no_log, jamais affiché.
+- name: "Certificat : conservation du mot de passe du PFX pour l'extraction"
+  ansible.builtin.set_fact:
+    _satellite_pfx_password: "{{ hpam_read_result.password }}"
+  no_log: true
+
+# Mot de passe par stdin (jamais en argument ni en environnement). no_log : l'invocation
+# du module contient stdin. failed_when: false pour que l'assertion suivante affiche la
+# cause (stdout/stderr de l'outil, sans secret).
+- name: "Certificat : lecture du PFX (en mémoire, aucun fichier écrit)"
+  ansible.builtin.command:
+    argv:
+      - bash
+      - "{{ role_path }}/../certificates/files/pfx_tool.sh"
+      - probe
+      - "{{ satellite_pfx_path }}"
+    stdin: "{{ _satellite_pfx_password }}"
+  delegate_to: localhost
+  become: false
+  changed_when: false
+  check_mode: false   # lecture seule
+  failed_when: false
+  no_log: true
+  register: _preflight_pfx
+
+- name: "Certificat : le PFX doit se déchiffrer avec le secret HPAM"
+  ansible.builtin.assert:
+    that: _preflight_pfx.rc == 0
+    fail_msg: >-
+      {{ _why[_preflight_pfx.rc] | default('Échec de lecture du PFX (rc=' ~ _preflight_pfx.rc ~ ').') }}
+      Détail : {{ _preflight_pfx.stderr | default('') }}
+    quiet: true
+  vars:
+    _why:
+      10: >-
+        Le mot de passe lu dans HPAM (« {{ satellite_pfx_password_hpam_title }} ») ne
+        déchiffre pas le PFX : mauvais secret, ou mauvais PFX.
+      11: "PFX illisible ou qui n’est pas un PKCS#12."
+      12: "PFX au format ancien illisible même avec -legacy (fournisseur legacy d’openssl absent ?)."
+
+- name: "Certificat : synthèse du PFX"
+  ansible.builtin.set_fact:
+    _pfx_info: "{{ dict(_kv | map('first') | zip(_kv | map('last'))) }}"
+    _pfx_san: >-
+      {{ _preflight_pfx.stdout_lines | select('match', '^SAN_DNS=')
+         | map('regex_replace', '^SAN_DNS=', '') | list }}
+  vars:
+    _kv: >-
+      {{ _preflight_pfx.stdout_lines | reject('match', '^SAN_DNS=')
+         | map('split', '=', 1) | list }}
+
+- name: "Certificat : PFX à l'ancien format (signalé)"
+  ansible.builtin.debug:
+    msg: >-
+      ATTENTION : PFX à l'ANCIEN format de chiffrement Windows (RC2/3DES, MAC SHA1). Lu et
+      extrait avec `openssl pkcs12 -legacy`, explicitement. Demander à la PKI un export
+      AES-256/SHA256 au prochain renouvellement.
+  when: _pfx_info.FORMAT == 'legacy'
+
+- name: "Certificat : contenu conforme (clé, SAN exacts, chaîne, validité)"
+  ansible.builtin.assert:
+    that:
+      - _pfx_info.KEY_MATCH == 'yes'
+      - satellite_fqdn in _pfx_san
+      - satellite_alias in _pfx_san
+      - _pfx_info.SUBJECT_CN | default('') in _pfx_san
+      - (_pfx_info.CHAIN_INTERMEDIATES | int) >= 1
+      - (_pfx_info.CHAIN_ROOTS | int) == 1
+      - _pfx_info.CHAIN_VERIFY == 'ok'
+      - _pfx_info.EXPIRED == 'no'
+    fail_msg: >-
+      Certificat du PFX non conforme pour {{ satellite_fqdn }} :
+      {{ 'clé et certificat ne correspondent pas ; ' if _pfx_info.KEY_MATCH != 'yes' else '' }}
+      {{- 'FQDN absent du SAN ; ' if satellite_fqdn not in _pfx_san else '' }}
+      {{- 'alias ' ~ satellite_alias ~ ' absent du SAN ; ' if satellite_alias not in _pfx_san else '' }}
+      {{- 'CN absent du SAN ; ' if (_pfx_info.SUBJECT_CN | default('')) not in _pfx_san else '' }}
+      {{- 'chaîne incomplète (intermédiaires=' ~ _pfx_info.CHAIN_INTERMEDIATES ~ ', racines='
+          ~ _pfx_info.CHAIN_ROOTS ~ ', attendu ≥1 et 1) ; '
+          if (_pfx_info.CHAIN_INTERMEDIATES | int) < 1 or (_pfx_info.CHAIN_ROOTS | int) != 1 else '' }}
+      {{- 'la chaîne ne vérifie pas le certificat ; ' if _pfx_info.CHAIN_VERIFY != 'ok' else '' }}
+      {{- 'certificat expiré (' ~ _pfx_info.NOT_AFTER ~ ') ; ' if _pfx_info.EXPIRED != 'no' else '' }}
+      SAN lus : {{ _pfx_san | join(', ') }}. Un certificat d'un autre environnement casse le
+      premier client : redemande un PFX conforme à la PKI.
+    success_msg: >-
+      PFX conforme : SAN {{ _pfx_san | join(', ') }}, clé appariée, chaîne vérifiée,
+      valable jusqu'au {{ _pfx_info.NOT_AFTER }} ({{ _pfx_info.FORMAT }}).
     quiet: true

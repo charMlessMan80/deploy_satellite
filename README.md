@@ -83,5 +83,6 @@ make help          # liste des cibles
 
 Aucun secret dans le dépôt. Les mots de passe passent par `ansible-vault` (voir
 [inventory/group_vars/all/vault.yml.example](inventory/group_vars/all/vault.yml.example)) ;
-le `vault.yml` déchiffré est gitignoré. Les **certificats PKI** sont déposés hors dépôt sur
-le seed (jamais dans Git, même chiffrés).
+le `vault.yml` déchiffré est gitignoré. Le **certificat serveur** est un PFX déposé hors dépôt
+sur le seed (jamais dans Git, même chiffré) ; son mot de passe est lu dans HPAM au moment du
+déploiement et n'est jamais stocké.

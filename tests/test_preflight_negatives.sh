@@ -3,7 +3,8 @@
 # contrôle dont on ne sait pas s'il bloque. » On force chaque condition d'échec couvrable
 # hors machine cible et on vérifie que le playbook échoue AVEC le bon message actionnable.
 #
-# Couverts ici : guard_simulate, check_pristine (3 cas), check_placeholders, check_certificate.
+# Couverts ici : guard_simulate, check_pristine (3 cas), check_placeholders, check_certificate
+# (PFX : contenu, mot de passe HPAM, droits, format ancien, absence de fuite), organisation.
 # Non couverts (seed, dns, mounts, selinux/crypto, débit) : cf. tests/README.md, ils
 # nécessitent une VM/AD non représentable dans le conteneur de test.
 set -uo pipefail
@@ -15,16 +16,20 @@ cd "${REPO_ROOT}"
 
 CONTAINER="tests/inventory/container.yml"
 PROD="inventory/prod.yml"
-CERTS_WRONG="${REPO_ROOT}/tests/certs/wrong"
+CERTS="${REPO_ROOT}/tests/certs"
 
-if [[ ! -d "${REPO_ROOT}/tests/certs/test" || ! -d "${CERTS_WRONG}" ]]; then
+if [[ ! -f "${CERTS}/test/server.pfx" ]]; then
   echo "Certs de test absents — lance d'abord : make test-certs" >&2
   exit 2
 fi
 
+# Le preflight lit le mot de passe du PFX dans HPAM : faux serveur requis.
+source tests/lib/fake_hpam.sh
 PROBE="$(mktemp /tmp/preflight_probe.XXXXXX.yml)"
 FAKE_SCEN="$(mktemp -d /tmp/satellite-scenarios.XXXXXX)"
-trap 'rm -f "${PROBE}"; rm -rf "${FAKE_SCEN}"' EXIT
+PERM="$(mktemp -d /tmp/pfx-perm.XXXXXX)"   # copies du PFX aux droits volontairement faux
+trap 'stop_fake_hpam; rm -f "${PROBE}"; rm -rf "${FAKE_SCEN}" "${PERM}"' EXIT
+start_fake_hpam
 
 # Probe minimal : exécute le rôle sans become ni facts (les contrôles couvrables n'en
 # ont pas besoin ; les autres sont sautés sous simulate).
@@ -98,10 +103,58 @@ assert_fail "check_placeholders refuse un secret vault non résolu" \
   "Secret « satellite_admin_password » contient un placeholder" \
   -i "${CONTAINER}" -e ansible_connection=local -e "satellite_admin_password=<<X>>"
 
-# d) check_certificate : mauvais CN/SAN -> refus
-assert_fail "check_certificate refuse un cert au mauvais CN/SAN" \
-  "ne mentionne pas test-satellite.invalid" \
-  -i "${CONTAINER}" -e ansible_connection=local -e certs_src_dir="${CERTS_WRONG}"
+# d) check_certificate : PFX (PKI factice de tests/gen_test_certs.sh)
+pfx_case() {  # desc  motif  répertoire-de-tests/certs  [args]
+  local desc="$1" pat="$2" d="$3"; shift 3
+  assert_fail "check_certificate : ${desc}" "${pat}" \
+    -i "${CONTAINER}" -e ansible_connection=local -e satellite_pfx_path="${CERTS}/${d}/server.pfx" "$@"
+}
+pfx_case "SAN d'un autre environnement (FQDN absent)" "FQDN absent du SAN" wrong
+pfx_case "alias absent du SAN" "alias alias-satellite.invalid absent du SAN" noalias
+pfx_case "chaîne sans racine" "chaîne incomplète" noroot
+pfx_case "clé non appariée" "clé et certificat ne correspondent pas" mismatch
+pfx_case "fichier qui n'est pas un PKCS#12" "PFX illisible" garbage
+pfx_case "mauvais mot de passe (autre secret HPAM)" "ne déchiffre pas le PFX" test \
+  -e satellite_pfx_password_hpam_title=satellite-test-secret
+pfx_case "secret HPAM introuvable" "0 secret(s) de titre exactement égal" test \
+  -e satellite_pfx_password_hpam_title=nothing-here
+pfx_case "alias égal au FQDN" "l'alias doit différer du FQDN" test \
+  -e satellite_alias=test-satellite.invalid
+assert_fail "check_certificate : alias non renseigné" "sont obligatoires" \
+  -i "${CONTAINER}" -e ansible_connection=local -e "satellite_alias=''"
+
+# d-bis) droits du PFX et de son répertoire (compte courant, 0600, répertoire 0700)
+perm_case() {  # desc  mode-fichier  mode-répertoire  [propriétaire]
+  local desc="$1" fm="$2" dm="$3" owner="${4:-}"
+  rm -rf "${PERM:?}/d"; mkdir -p "${PERM}/d"
+  cp "${CERTS}/test/server.pfx" "${PERM}/d/server.pfx"
+  chmod "${fm}" "${PERM}/d/server.pfx"; chmod "${dm}" "${PERM}/d"
+  [[ -n "${owner}" ]] && chown "${owner}" "${PERM}/d/server.pfx"
+  assert_fail "check_certificate : ${desc}" "attendu fichier régulier de" \
+    -i "${CONTAINER}" -e ansible_connection=local -e satellite_pfx_path="${PERM}/d/server.pfx"
+}
+perm_case "PFX en 0644" 0644 0700
+perm_case "répertoire du PFX en 0755" 0600 0755
+perm_case "PFX appartenant à un autre compte" 0600 0700 nobody
+assert_fail "check_certificate : PFX absent" "attendu fichier régulier de" \
+  -i "${CONTAINER}" -e ansible_connection=local -e satellite_pfx_path="${PERM}/absent/server.pfx"
+
+# d-ter) PFX à l'ancien format : accepté, mais SIGNALÉ
+out="$(ansible-playbook "${PROBE}" -i "${CONTAINER}" -e ansible_connection=local \
+  -e satellite_pfx_path="${CERTS}/test/server-legacy.pfx" 2>&1)"; rc=$?
+if [[ ${rc} -eq 0 ]] && grep -qF "ANCIEN format" <<<"${out}"; then
+  echo "OK  (succès attendu) : PFX ancien format accepté et signalé (-legacy)"
+else
+  echo "KO  : PFX ancien format — rc=${rc}" >&2; fails=$((fails + 1))
+fi
+
+# d-quater) aucun secret dans la sortie, même en -vvv
+out="$(ansible-playbook "${PROBE}" -i "${CONTAINER}" -e ansible_connection=local -vvv 2>&1)"
+if grep -qE 'test-pfx-password|BEGIN PRIVATE KEY' <<<"${out}"; then
+  echo "KO  : mot de passe du PFX ou clé privée dans la sortie -vvv" >&2; fails=$((fails + 1))
+else
+  echo "OK  : ni mot de passe du PFX ni clé privée dans la sortie -vvv"
+fi
 
 # e) organisation / emplacement initiaux vides -> refus
 assert_fail "check_installer_inputs refuse une organisation vide" \

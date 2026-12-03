@@ -30,7 +30,6 @@ Instances actuelles :
 | Variable | Existe pour | Valeur sûre exigée hors harnais | Verrou |
 |---|---|---|---|
 | `simulate` | remplacer les commandes réelles par des stubs | `false` | `roles/preflight/tasks/guard_simulate.yml` |
-| `certs_owner` / `certs_group` | poser des certs sans root dans le conteneur | `root` | `roles/certificates/tasks/main.yml` |
 | `manage_os_updates` | désactiver `dnf update` + reboot dans le conteneur sans repos | `true` | `roles/subscription/tasks/main.yml` |
 | `satellite_package_install` | ne pas installer le paquet `satellite` dans le conteneur sans repos Satellite | `true` | `roles/satellite_installer/tasks/main.yml` |
 
@@ -84,7 +83,7 @@ ils plantent à la **première référence**, qui doit donc venir après le verr
 | Rôle | Verrou | En 1ʳᵉ tâche |
 |---|---|---|
 | `preflight` | `check_cwd` + `guard_simulate` | oui |
-| `certificates` | `certs_owner`/`certs_group` | oui |
+| `certificates` | — (aucune var de commodité ; `certs_owner`/`certs_group` supprimées : les tests tournent en root dans le conteneur) | s.o. |
 | `subscription` | `manage_os_updates` | oui |
 | `satellite_installer` | `satellite_package_install` | oui |
 

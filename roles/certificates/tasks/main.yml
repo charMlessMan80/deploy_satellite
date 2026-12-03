@@ -1,42 +1,98 @@
 ---
-# Pose les certificats PKI déposés hors dépôt sur le seed. NE revérifie PAS le CN/SAN :
-# preflight le fait déjà — dupliquer un contrôle le condamne à diverger.
+# Certificat serveur : le PFX (PKCS#12) fourni par la PKI est copié du nœud de contrôle vers
+# la cible, puis extrait SUR LA CIBLE en server.key / server.crt / ca-bundle.crt (0600 root,
+# répertoire 0700) pour satellite-installer.
+#
+# Le mot de passe du PFX vient de HPAM (lu par le preflight dans le même play, sinon relu
+# ici) et passe par stdin (jamais en argument ni en environnement). Les fichiers ne sont
+# remplacés que si leur contenu change (idempotence : aucun changed au second passage).
+# La conformité du certificat (SAN, chaîne, clé) est vérifiée par le preflight ;
+# l'extraction revérifie seulement clé ↔ certificat et la présence de la chaîne avant
+# d'écrire quoi que ce soit. katello-certs-check tourne après le paquet satellite.
 
-# MOTIF « verrou de commodité de test » (cf. PATTERNS.md) : certs_owner/certs_group
-# existent pour que le harnais pose des fichiers sans root. Une var de commodité qui peut
-# dégrader la prod (clé privée non-root) doit être VERROUILLÉE hors du harnais — comme
-# simulate. Le défaut root ne suffit pas : un défaut n'est pas une garantie.
-- name: "Verrou : owner/group des certs non-root interdit hors du harnais"
-  ansible.builtin.assert:
-    that: >-
-      ((certs_owner | default('root')) == 'root'
-       and (certs_group | default('root')) == 'root')
-      or inventory_hostname in (groups['satellite_test'] | default([]))
-    fail_msg: >-
-      certs_owner/certs_group != root sur un hôte réel
-      ({{ certs_owner | default('root') }}/{{ certs_group | default('root') }}). Interdit :
-      une clé privée doit appartenir à root. Cette surcharge n'est tolérée que pour le
-      groupe satellite_test (harnais). Retire-la.
-    quiet: true
+- name: "Mot de passe du PFX lu dans HPAM (rôle joué hors du preflight)"
+  ansible.builtin.include_role:
+    name: hpam_read
+  vars:
+    hpam_read_secret_title: "{{ satellite_pfx_password_hpam_title }}"
+    hpam_read_folder_path: "{{ satellite_pfx_password_hpam_folder }}"
+    hpam_read_purpose: "mot de passe du PFX"
+  when: _satellite_pfx_password is not defined
 
-- name: "Répertoire cible des certificats"
+- name: "Conservation du mot de passe du PFX"
+  ansible.builtin.set_fact:
+    _satellite_pfx_password: "{{ hpam_read_result.password }}"
+  no_log: true
+  when: _satellite_pfx_password is not defined
+
+- name: "Répertoire cible des certificats (0700 root)"
   ansible.builtin.file:
     path: "{{ certs_dest_dir }}"
     state: directory
-    owner: "{{ certs_owner | default('root') }}"
-    group: "{{ certs_group | default('root') }}"
+    owner: root
+    group: root
     mode: "0700"
 
-- name: "Copie des certificats depuis le seed vers la cible (0600 root)"
+# Le PFX est chiffré : il peut transiter tel quel. 0600 root sur la cible.
+- name: "Copie du PFX du nœud de contrôle vers la cible"
   ansible.builtin.copy:
-    src: "{{ certs_src_dir }}/{{ item }}"
-    dest: "{{ certs_dest_dir }}/{{ item }}"
-    owner: "{{ certs_owner | default('root') }}"
-    group: "{{ certs_group | default('root') }}"
+    src: "{{ satellite_pfx_path }}"
+    dest: "{{ certs_dest_dir }}/server.pfx"
+    owner: root
+    group: root
     mode: "0600"
-  loop: "{{ certificate_files }}"
-  loop_control:
-    label: "{{ item }}"
 
-# katello-certs-check n'est PAS ici : il est livré par le paquet satellite, absent à ce
-# stade. Il tourne dans le rôle satellite_installer, juste après l'installation du paquet.
+- name: "Outil d'extraction du PFX (même outil que le preflight)"
+  ansible.builtin.copy:
+    src: pfx_tool.sh
+    dest: "{{ certs_dest_dir }}/pfx_tool.sh"
+    owner: root
+    group: root
+    mode: "0700"
+
+# no_log : l'invocation contient stdin (le mot de passe). failed_when: false pour que
+# l'assertion suivante affiche la cause (sortie de l'outil, sans secret).
+- name: "Extraction clé / certificat / chaîne sur la cible (si le contenu change)"
+  ansible.builtin.command:
+    argv:
+      - bash
+      - "{{ certs_dest_dir }}/pfx_tool.sh"
+      - extract
+      - "{{ certs_dest_dir }}/server.pfx"
+      - "{{ certs_dest_dir }}"
+    stdin: "{{ _satellite_pfx_password }}"
+  register: _certs_extract
+  changed_when: _certs_extract.rc == 0 and 'CHANGED=none' not in _certs_extract.stdout_lines
+  failed_when: false
+  no_log: true
+
+- name: "L'extraction doit réussir"
+  ansible.builtin.assert:
+    that: _certs_extract.rc == 0
+    fail_msg: >-
+      Extraction du PFX en échec (rc={{ _certs_extract.rc }}) :
+      {{ _certs_extract.stderr | default('') }}
+    success_msg: >-
+      Fichiers mis à jour : {{ (_certs_extract.stdout_lines | select('match', '^CHANGED=')
+      | first | default('CHANGED=?'))[8:] }}.
+    quiet: true
+
+- name: "PFX à l'ancien format (signalé)"
+  ansible.builtin.debug:
+    msg: >-
+      ATTENTION : PFX à l'ANCIEN format (RC2/3DES, MAC SHA1), extrait avec
+      `openssl pkcs12 -legacy`. Demander un export AES-256/SHA256 au prochain renouvellement.
+  when: "'FORMAT=legacy' in _certs_extract.stdout_lines"
+
+# L'outil écrit en 0600 ; on IMPOSE aussi propriétaire et mode (un fichier identique mais
+# aux droits dégradés serait sinon laissé tel quel).
+- name: "Droits des fichiers de certificats (0600 root)"
+  ansible.builtin.file:
+    path: "{{ certs_dest_dir }}/{{ item }}"
+    owner: root
+    group: root
+    mode: "0600"
+  loop:
+    - server.key
+    - server.crt
+    - ca-bundle.crt
