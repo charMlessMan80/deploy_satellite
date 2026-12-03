@@ -33,7 +33,8 @@
       {%- if not r.stat.exists or r.stat.pw_name != 'root'
             or r.stat.gr_name != 'root' or r.stat.mode != want -%}
       {%- set _ = b.append((r.item or '.') ~ ' (' ~ (r.stat.pw_name | default('absent')) ~ ':'
-            ~ (r.stat.gr_name | default('-')) ~ ' ' ~ (r.stat.mode | default('-')) ~ ', attendu root:root ' ~ want ~ ')') -%}
+            ~ (r.stat.gr_name | default('-')) ~ ' ' ~ (r.stat.mode | default('-'))
+            ~ ', attendu root:root ' ~ want ~ ')') -%}
       {%- endif -%}
       {%- endfor -%}
       {{ b }}
