@@ -15,8 +15,12 @@ satellite_fqdn: "<<satellite.example.com>>"
 # cette valeur et refuse de tourner depuis le mauvais seed.
 expected_seed: "<<seed-prod.example.com>>"
 
-# Organisation Satellite (créée par l'autre dépôt ; ici seulement référencée).
-satellite_org: "<<PROD_ORG>>"
+# Organisation et emplacement initiaux créés par satellite-installer
+# (--foreman-initial-organization/-location). OBLIGATOIRES, sans valeur par défaut : le
+# preflight échoue s'ils sont vides. Le LIBELLÉ de l'organisation est dérivé du nom et ne
+# peut plus être changé ensuite. Vides ici : la valeur réelle vit hors du dépôt public.
+satellite_initial_organization: ""
+satellite_initial_location: ""
 
 # Tailles minimales des montages dédiés — vérifiées, jamais créées (layout Kickstart).
 pulp_min_size_gb: 500

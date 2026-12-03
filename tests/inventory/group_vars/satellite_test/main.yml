@@ -16,7 +16,9 @@ simulate: true
 env_name: test
 expected_seed: localhost          # neutralisé sous simulate (contrôle de seed)
 satellite_fqdn: test-satellite.invalid
-satellite_org: TEST_ORG
+# Espaces volontaires : prouvent que la ligne de l'installer cite correctement les valeurs.
+satellite_initial_organization: "Test Org"
+satellite_initial_location: "Test Location"
 
 # Seuils de vérification des montages (jamais de création : cf. CLAUDE.md).
 # Valeurs volontairement basses : le conteneur n'a pas de vrais volumes XFS 500 Go.
@@ -44,6 +46,10 @@ rhsm_activation_key: "test-activation-key"
 # Le conteneur n'a pas de repos : on désactive dnf update + reboot. Verrouillé hors
 # satellite_test par le rôle subscription.
 manage_os_updates: false
+
+# Pas de repos Satellite dans le conteneur : le paquet satellite n'est pas installé.
+# Verrouillé hors satellite_test par le rôle satellite_installer.
+satellite_package_install: false
 
 # Mot de passe admin factice (installer stubé) et répertoire de scénarios écrivable : les
 # suites y posent de faux marqueurs (.installed, last_scenario.yaml, satellite-answers.yaml).

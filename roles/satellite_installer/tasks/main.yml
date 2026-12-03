@@ -8,6 +8,42 @@
 # Garde : marqueurs d'un run RÉEL (cf. installer_scenarios_dir), jamais satellite-answers.yaml
 # que le RPM livre avant tout run.
 
+# VERROU EN TÊTE (PATTERNS.md §1 et §5) : le paquet n'est sautable que dans le harnais.
+- name: "Verrou : satellite_package_install=false interdit hors du harnais"
+  ansible.builtin.assert:
+    that: >-
+      (satellite_package_install | bool)
+      or inventory_hostname in (groups['satellite_test'] | default([]))
+    fail_msg: >-
+      satellite_package_install=false sur un hôte réel ({{ inventory_hostname }}). Interdit :
+      sans le paquet satellite, ni satellite-installer ni katello-certs-check n'existent.
+      Cette désactivation n'est tolérée que pour satellite_test (conteneur sans repos).
+    quiet: true
+
+# Doc 6.19 : `dnf install satellite`, après l'activation des 4 dépôts (rôle subscription)
+# et la mise à jour du système.
+- name: "Paquet satellite présent"
+  ansible.builtin.dnf:
+    name: satellite
+    state: present
+  when: satellite_package_install | bool
+
+# APRÈS le paquet : katello-certs-check est livré par lui, il n'existe pas sur une VM neuve.
+# L'installer le rappelle lui-même (hook pre_commit, sans -t) ; on le lance avant pour
+# échouer sur un certificat invalide AVANT le --noop, avec sa sortie complète.
+- name: "Validation des certificats par katello-certs-check (bloquant)"
+  ansible.builtin.command:
+    cmd: >-
+      katello-certs-check
+      -c {{ satellite_server_cert }}
+      -k {{ satellite_server_key }}
+      -b {{ satellite_ca_bundle }}
+  # Pas de -t : d'après le script amont, l'omettre équivaut à la cible serveur. La valeur
+  # de marque en 6.19 (-t satellite ?) n'est pas publique — À VÉRIFIER, pas inventée.
+  environment: "{{ _installer_env }}"
+  changed_when: false
+  register: certs_check_result
+
 - name: "Marqueurs d'un run réel de l'installer (garde)"
   ansible.builtin.stat:
     path: "{{ installer_scenarios_dir }}/{{ item }}"

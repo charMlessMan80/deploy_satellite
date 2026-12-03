@@ -32,6 +32,7 @@ Instances actuelles :
 | `simulate` | remplacer les commandes réelles par des stubs | `false` | `roles/preflight/tasks/guard_simulate.yml` |
 | `certs_owner` / `certs_group` | poser des certs sans root dans le conteneur | `root` | `roles/certificates/tasks/main.yml` |
 | `manage_os_updates` | désactiver `dnf update` + reboot dans le conteneur sans repos | `true` | `roles/subscription/tasks/main.yml` |
+| `satellite_package_install` | ne pas installer le paquet `satellite` dans le conteneur sans repos Satellite | `true` | `roles/satellite_installer/tasks/main.yml` |
 
 **Quand tu ajoutes une variable de ce type, ajoute son verrou dans le même commit et sa
 ligne dans ce tableau.** C'est un réflexe, pas une décision.
@@ -85,7 +86,7 @@ ils plantent à la **première référence**, qui doit donc venir après le verr
 | `preflight` | `check_cwd` + `guard_simulate` | oui |
 | `certificates` | `certs_owner`/`certs_group` | oui |
 | `subscription` | `manage_os_updates` | oui |
-| `satellite_installer` | — (aucune var de commodité) | s.o. |
+| `satellite_installer` | `satellite_package_install` | oui |
 
 ## 6. Un chemin vers du contenu du dépôt se DÉRIVE, il ne se fige pas
 

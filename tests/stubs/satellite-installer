@@ -6,7 +6,9 @@
 # Ne crée PAS le fichier de réponses : l'idempotence est testée en le créant nous-mêmes
 # avant un second run. Code retour pilotable par .si_rc (défaut 0).
 here="$(cd "$(dirname "$0")" && pwd)"
-printf '%s satellite-installer %s\n' "$(date -Is)" "$*" >> "${here}/satellite-installer.log"
+# %q : chaque argument est journalisé tel que reçu, échappé. « Test\ Org » prouve qu'une
+# valeur avec espace arrive en UN SEUL argument (citation correcte de la ligne construite).
+printf '%s satellite-installer %s\n' "$(date -Is)" "$(printf '%q ' "$@")" >> "${here}/satellite-installer.log"
 
 # Faux rapport de dry-run, sans secret.
 [[ "$*" == *"--noop"* ]] && echo "[noop] simulation : aucune modification appliquée."

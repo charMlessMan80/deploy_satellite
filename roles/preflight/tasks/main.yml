@@ -29,6 +29,9 @@
 - name: "SELinux enforcing et crypto-policy DEFAULT"
   ansible.builtin.import_tasks: check_selinux_crypto.yml
 
+- name: "Organisation et emplacement initiaux renseignés (libellé définitif affiché)"
+  ansible.builtin.import_tasks: check_installer_inputs.yml
+
 - name: "Aucun placeholder <<...>> non résolu"
   ansible.builtin.import_tasks: check_placeholders.yml
 

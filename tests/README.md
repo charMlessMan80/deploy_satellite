@@ -46,8 +46,8 @@ sautés. Le tableau dit explicitement ce qui est couvert.
 
 | Tâche | Testé positif | Testé négatif | Non couvert — pourquoi |
 |---|:---:|:---:|---|
-| pose des certs (0600) + chemins exposés | oui | — | — |
-| `katello-certs-check` (bloquant) | oui (rc=0) | oui (stub rc=1 → arrêt) | — |
+| pose des certs (0600) | oui | — | — |
+| `katello-certs-check` **non** appelé ici | oui | — | Il est livré par le paquet : il tourne dans `satellite_installer`. |
 
 ### Rôle `subscription`
 
@@ -63,7 +63,9 @@ sautés. Le tableau dit explicitement ce qui est couvert.
 
 | Tâche | Testé positif | Testé négatif | Non couvert — pourquoi |
 |---|:---:|:---:|---|
-| ligne construite (prod ET qual) | oui (9 options + tuning présents, DHCP/DNS/Puppet activés absents) | — | — |
+| paquet `satellite` | non | oui (verrou `satellite_package_install=false` refusé sur qual) | Installation réelle : repos Satellite du CDN absents du conteneur. |
+| `katello-certs-check` après le paquet (bloquant) | oui (`-c/-k/-b`) | oui (stub rc=1 → installer jamais appelé) | — |
+| ligne construite | oui (`--scenario`, org/emplacement cités en un seul argument, 9 options + tuning, discovery) | oui (DHCP/DNS/Puppet activés absents ; discovery absente si variable à false) | « prod ET qual » ne fait varier que `env_name` dans le double de test : la ligne ne dépend d'aucune variable propre à l'environnement hormis org/emplacement. |
 | `--noop` systématique avant le run | oui (dry-run journalisé) | — | — |
 | idempotence (garde sur answers) | oui (answers présent → non relancé) | — | — |
 | échec bloquant | — | oui (stub rc=1 → arrêt) | — |

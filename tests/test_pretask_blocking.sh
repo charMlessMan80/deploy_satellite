@@ -39,7 +39,7 @@ fails=0
 # 1) preflight ÉCHOUE (placeholder <<X>> injecté) -> le marqueur NE DOIT PAS tourner
 rm -f "${SENTINEL}"
 ansible-playbook "${PROBE}" -i "${CONTAINER}" -e ansible_connection=local \
-  -e "satellite_org=<<X>>" >/dev/null 2>&1
+  -e "satellite_initial_organization=<<X>>" >/dev/null 2>&1
 rc=$?
 if [[ ${rc} -ne 0 && ! -e "${SENTINEL}" ]]; then
   echo "OK  : preflight en échec -> AUCUN rôle ne tourne (sentinelle absente)"

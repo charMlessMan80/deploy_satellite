@@ -13,9 +13,17 @@ cd "${REPO_ROOT}"
 CONTAINER="tests/inventory/container.yml"
 LOG="tests/stubs/satellite-installer.log"
 RC_FILE="tests/stubs/.si_rc"
+KLOG="tests/stubs/katello-certs-check.log"
+KRC_FILE="tests/stubs/.katello_rc"
+DEST="/tmp/satellite-certs-test"   # = certs_dest_dir du double de test
 SCEN="/tmp/satellite-scenarios-test"   # = installer_scenarios_dir du double de test
 
 REQUIRED=(
+  "--scenario satellite"
+  # %q du stub : l'espace échappé prouve que la valeur arrive en un seul argument.
+  '--foreman-initial-organization Test\ Org'
+  '--foreman-initial-location Test\ Location'
+  "--enable-foreman-plugin-discovery"
   "--foreman-proxy-dns false"
   "--foreman-proxy-dhcp false"
   "--foreman-proxy-tftp true"
@@ -37,7 +45,7 @@ FORBIDDEN=(
 )
 
 PROBE="$(mktemp /tmp/installer_probe.XXXXXX.yml)"
-trap 'rm -f "${PROBE}" "${RC_FILE}"; rm -rf "${SCEN}"' EXIT
+trap 'rm -f "${PROBE}" "${RC_FILE}" "${KRC_FILE}"; rm -rf "${SCEN}"' EXIT
 cat > "${PROBE}" <<'EOF'
 - hosts: satellite_test
   gather_facts: false
@@ -50,9 +58,15 @@ fails=0
 
 check_env() {  # env_name
   local env="$1"
-  rm -f "${LOG}"; rm -rf "${SCEN}"; mkdir -p "${SCEN}"
+  rm -f "${LOG}" "${KLOG}"; rm -rf "${SCEN}"; mkdir -p "${SCEN}"
   ansible-playbook "${PROBE}" -i "${CONTAINER}" -e ansible_connection=local -e "env_name=${env}" \
     >/dev/null 2>&1
+  # katello-certs-check : appelé (après le paquet), avec -c/-k/-b
+  if grep -qF -- "-c ${DEST}/server.crt -k ${DEST}/server.key -b ${DEST}/ca-bundle.crt" "${KLOG}" 2>/dev/null; then
+    echo "OK  [${env}] : katello-certs-check appelé avec -c/-k/-b attendus"
+  else
+    echo "KO  [${env}] : katello-certs-check absent ou ligne inattendue"; fails=$((fails + 1))
+  fi
   # --noop systématique
   if grep -qF -- "--noop" "${LOG}" 2>/dev/null; then
     echo "OK  [${env}] : dry-run --noop exécuté"
@@ -126,6 +140,39 @@ if [[ ${rc} -ne 0 ]]; then
   echo "OK  (échec attendu) : satellite-installer rc=1 arrête le rôle"
 else
   echo "KO  : le rôle a continué malgré satellite-installer en échec"; fails=$((fails + 1))
+fi
+
+# ---- katello-certs-check rc=1 -> arrêt AVANT tout appel à satellite-installer ----
+rm -f "${LOG}" "${KLOG}"; rm -rf "${SCEN}"; mkdir -p "${SCEN}"
+echo 1 > "${KRC_FILE}"
+ansible-playbook "${PROBE}" -i "${CONTAINER}" -e ansible_connection=local >/dev/null 2>&1; rc=$?
+rm -f "${KRC_FILE}"
+if [[ ${rc} -ne 0 && ! -s "${LOG}" ]]; then
+  echo "OK  (échec attendu) : katello-certs-check rc=1 -> installer jamais appelé (ni --noop)"
+else
+  echo "KO  : installer appelé malgré katello-certs-check en échec (rc=${rc})"; fails=$((fails + 1))
+fi
+
+# ---- discovery derrière une variable : false -> option absente ----
+rm -f "${LOG}"; rm -rf "${SCEN}"; mkdir -p "${SCEN}"
+ansible-playbook "${PROBE}" -i "${CONTAINER}" -e ansible_connection=local \
+  -e satellite_enable_discovery_plugin=false >/dev/null 2>&1
+if [[ -s "${LOG}" ]] && ! grep -qF -- "--enable-foreman-plugin-discovery" "${LOG}"; then
+  echo "OK  : satellite_enable_discovery_plugin=false -> option absente"
+else
+  echo "KO  : option discovery présente malgré la variable à false"; fails=$((fails + 1))
+fi
+
+# ---- verrou : satellite_package_install=false refusé hors du harnais ----
+PROBE_ALL="$(mktemp /tmp/installer_probe_all.XXXXXX.yml)"
+sed 's/^- hosts: satellite_test$/- hosts: all/' "${PROBE}" > "${PROBE_ALL}"
+out="$(ansible-playbook "${PROBE_ALL}" -i inventory/qual.yml -e ansible_connection=local \
+  -e satellite_package_install=false 2>&1)"; rc=$?
+rm -f "${PROBE_ALL}"
+if [[ ${rc} -ne 0 ]] && grep -qF "satellite_package_install=false sur un hôte réel" <<<"${out}"; then
+  echo "OK  (échec attendu) : satellite_package_install=false refusé sur l'inventaire qual"
+else
+  echo "KO  : verrou satellite_package_install inopérant (rc=${rc})"; fails=$((fails + 1))
 fi
 
 echo

@@ -20,7 +20,8 @@
   vars:
     _preflight_checked_vars:
       satellite_fqdn: "{{ satellite_fqdn }}"
-      satellite_org: "{{ satellite_org }}"
+      satellite_initial_organization: "{{ satellite_initial_organization }}"
+      satellite_initial_location: "{{ satellite_initial_location }}"
       expected_seed: "{{ expected_seed }}"
       certs_src_dir: "{{ certs_src_dir }}"
       ad_dc_ntp_servers: "{{ ad_dc_ntp_servers | join(',') }}"

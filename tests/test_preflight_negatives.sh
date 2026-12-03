@@ -91,7 +91,7 @@ rm -f "${FAKE_SCEN}/satellite-answers.yaml"
 # c) check_placeholders : un <<...>> injecté -> refus
 assert_fail "check_placeholders refuse un placeholder non résolu" \
   "placeholder non résolu" \
-  -i "${CONTAINER}" -e ansible_connection=local -e "satellite_org=<<X>>"
+  -i "${CONTAINER}" -e ansible_connection=local -e "satellite_initial_organization=<<X>>"
 
 # c-bis) check_placeholders couvre AUSSI les secrets du vault (satellite_admin_password)
 assert_fail "check_placeholders refuse un secret vault non résolu" \
@@ -102,6 +102,30 @@ assert_fail "check_placeholders refuse un secret vault non résolu" \
 assert_fail "check_certificate refuse un cert au mauvais CN/SAN" \
   "ne mentionne pas test-satellite.invalid" \
   -i "${CONTAINER}" -e ansible_connection=local -e certs_src_dir="${CERTS_WRONG}"
+
+# e) organisation / emplacement initiaux vides -> refus
+assert_fail "check_installer_inputs refuse une organisation vide" \
+  "satellite_initial_organization et satellite_initial_location sont obligatoires" \
+  -i "${CONTAINER}" -e ansible_connection=local -e "satellite_initial_organization=''"
+assert_fail "check_installer_inputs refuse un emplacement vide (espaces seuls)" \
+  "satellite_initial_organization et satellite_initial_location sont obligatoires" \
+  -i "${CONTAINER}" -e ansible_connection=local -e '{"satellite_initial_location": "   "}'
+
+# f) libellé définitif affiché, dérivé comme Katello (suites hors [A-Za-z0-9_-] -> « _ »)
+out="$(ansible-playbook "${PROBE}" -i "${CONTAINER}" -e ansible_connection=local \
+  -e '{"satellite_initial_organization": "AB C/D--e"}' 2>&1)"
+if grep -qF "Libellé dérivé : « AB_C_D--e »" <<<"${out}"; then
+  echo "OK  : libellé dérivé affiché (AB C/D--e -> AB_C_D--e)"
+else
+  echo "KO  : libellé dérivé absent ou faux" >&2; grep -F "Libellé" <<<"${out}" >&2; fails=$((fails + 1))
+fi
+out="$(ansible-playbook "${PROBE}" -i "${CONTAINER}" -e ansible_connection=local \
+  -e '{"satellite_initial_organization": "Société"}' 2>&1)"
+if grep -qF "UUID aléatoire" <<<"${out}"; then
+  echo "OK  : nom non ASCII -> libellé annoncé comme UUID aléatoire"
+else
+  echo "KO  : nom non ASCII non signalé" >&2; fails=$((fails + 1))
+fi
 
 # Référence : en simulate, tout ce qui est couvrable passe
 assert_pass "preflight passe en simulate (happy path)" \

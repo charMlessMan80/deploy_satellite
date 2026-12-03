@@ -1,8 +1,6 @@
 ---
-# Pose les certificats PKI déposés hors dépôt sur le seed, puis valide avec
-# katello-certs-check (BLOQUANT). NE revérifie PAS le CN/SAN : preflight le fait déjà —
-# dupliquer un contrôle le condamne à diverger. Expose ensuite les chemins pour
-# satellite_installer.
+# Pose les certificats PKI déposés hors dépôt sur le seed. NE revérifie PAS le CN/SAN :
+# preflight le fait déjà — dupliquer un contrôle le condamne à diverger.
 
 # MOTIF « verrou de commodité de test » (cf. PATTERNS.md) : certs_owner/certs_group
 # existent pour que le harnais pose des fichiers sans root. Une var de commodité qui peut
@@ -40,22 +38,5 @@
   loop_control:
     label: "{{ item }}"
 
-# katello-certs-check est stubé sous simulate (PATH préfixé par stubs_dir). En réel,
-# environment vide → la vraie commande de la cible est utilisée.
-- name: "Validation des certificats par katello-certs-check (bloquant)"
-  ansible.builtin.command:
-    cmd: >-
-      katello-certs-check
-      -c {{ certs_dest_dir }}/server.crt
-      -k {{ certs_dest_dir }}/server.key
-      -b {{ certs_dest_dir }}/ca-bundle.crt
-  # À VÉRIFIER : l'option -t satellite est-elle requise en 6.19 ? Les flags -c/-k/-b sont
-  # documentés ; -t n'est pas ajouté tant que ce n'est pas confirmé (option inventée = pire).
-  environment: "{{ _certificates_env }}"
-  changed_when: false
-  # Pas de failed_when: le rc non nul de katello-certs-check DOIT arrêter le rôle.
-  register: certs_check_result
-
-# Les chemins exposés à satellite_installer sont des vars communes (inventory/group_vars/all :
-# satellite_server_cert/key/ca_bundle), pas un set_fact ici : une source unique plutôt que
-# deux définitions qui pourraient diverger.
+# katello-certs-check n'est PAS ici : il est livré par le paquet satellite, absent à ce
+# stade. Il tourne dans le rôle satellite_installer, juste après l'installation du paquet.

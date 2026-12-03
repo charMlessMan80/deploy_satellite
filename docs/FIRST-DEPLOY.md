@@ -73,8 +73,8 @@ l'ordre, les étapes ci-dessous — chacune **non couverte hors ligne**.
 
 ### 2b. `certificates`
 
-- Certs posés `/root/certs` en `0600`, puis **`katello-certs-check` réel** (plus le stub).
-  🔎 la tâche passe. 🧩 confirmer si `-t satellite` est requis en 6.19.
+- Certs posés `/root/certs` en `0600`. (`katello-certs-check` n'est plus ici : il est livré
+  par le paquet `satellite` et tourne dans `satellite_installer`, voir 2d.)
 
 ### 2c. `subscription` — exige le réseau CDN (jamais testé réel)
 
@@ -89,12 +89,25 @@ l'ordre, les étapes ci-dessous — chacune **non couverte hors ligne**.
 
 ### 2d. `satellite_installer` — ⚠️ POINT DE NON-RETOUR
 
+- `dnf install satellite`. 🔎 `rpm -q satellite` ;
+  🔎 `ls -la /etc/foreman-installer/scenarios.d/` → `satellite-answers.yaml` présent, **ni
+  `.installed` ni `last_scenario.yaml`** (sinon les marqueurs retenus sont faux : STOP).
+- **`katello-certs-check` réel** (plus le stub). 🔎 « Validation succeeded ».
+  🧩 confirmer si `-t satellite` est requis en 6.19 (`katello-certs-check -h`).
+- 🧩 **Discovery** : `satellite-installer --full-help | grep -i discovery`. Si
+  `--enable-foreman-plugin-discovery` n'existe pas, passer `satellite_enable_discovery_plugin`
+  à `false` AVANT le run réel (le `--noop` échouerait sur une option inconnue).
+- 🔎 Le preflight a affiché le **libellé définitif de l'organisation** : le relire. 🧩 Après
+  l'installation, comparer au libellé réel (`hammer organization list`) : la règle de
+  dérivation reproduite vient de la branche master de Katello.
 - Le **`--noop` s'affiche AVANT le run réel** : **lire le plan** avant de laisser continuer.
 - `satellite-installer` réel s'exécute (le paquet `satellite` n'existe pas en conteneur, d'où
   l'absence de test hors ligne).
 - 🧩 Confirmer les noms d'options du code contre la vraie 6.19 **avant la prod** :
-  `--scenario satellite`, `--certs-server-cert/-key/-ca-cert`,
-  `--foreman-proxy-plugin-remote-execution-script-mode pull-mqtt`.
+  `--scenario satellite`, `--foreman-initial-organization/-location`,
+  `--certs-server-cert/-key/-ca-cert`,
+  `--foreman-proxy-plugin-remote-execution-script-mode pull-mqtt` (tous présents dans la doc
+  6.19, source AsciiDoc ; à voir dans `--full-help`).
 - ⚠️ **À partir d'ici, la VM n'est plus vierge** : `last_scenario.yaml` (dès le début du run
   réel) puis `.installed` (run réussi) existent dans `/etc/foreman-installer/scenarios.d/`.
   🧩 Confirmer ces deux marqueurs sur la VM : `ls -la /etc/foreman-installer/scenarios.d/`
@@ -140,6 +153,8 @@ Rassemblés ici pour ne pas les rater — tous à trancher **en qualif**, avant 
 - **Repos RHSM** (4 noms exacts) — `roles/subscription/defaults/main.yml`.
 - **Options `satellite-installer`** : scénario, `--certs-server-*`, mode remote-execution —
   `roles/satellite_installer/defaults/main.yml`.
-- **`katello-certs-check`** : option `-t satellite` requise ? — `roles/certificates/tasks/main.yml`.
+- **`katello-certs-check`** : option `-t satellite` requise ? — `roles/satellite_installer/tasks/main.yml`.
+- **Discovery** : `--enable-foreman-plugin-discovery` existe-t-elle ? — `satellite_enable_discovery_plugin`.
+- **Marqueurs** `.installed` / `last_scenario.yaml` — `installer_scenarios_dir` (group_vars/all).
 - **`/api/status`** : champ exact du statut sain — `roles/post_checks/tasks/main.yml`.
 - **`needs-restarting`** présent (dnf-utils) — sinon l'ajouter aux paquets de base d'`os_prep`.

@@ -1,11 +1,23 @@
 ---
+# Installer le paquet `satellite` avant satellite-installer. TRUE par défaut. Mis à false
+# UNIQUEMENT dans le harnais (conteneur sans repos Satellite) et VERROUILLÉ hors
+# satellite_test (PATTERNS.md §1) : sans le paquet, ni satellite-installer ni
+# katello-certs-check n'existent sur la cible.
+satellite_package_install: true
+
 # Profil de tuning imposé : `default`. Les profils supérieurs ne servent qu'au-delà de
 # 5000 hôtes ; sur-allouer les workers Puma/Dynflow dégrade les performances.
 satellite_tuning: default
 
+# Plugin Discovery. TRUE = comportement historique (option passée à l'installer).
+# À VÉRIFIER sur la VM de qualification : `satellite-installer --full-help | grep -i discovery`. La doc
+# Satellite 6.19 dit « The Discovery service is enabled by default on Satellite Server » et
+# ne montre cette option que dans les variantes amont : elle est peut-être redondante, voire
+# inconnue de l'installer Satellite. Ne pas changer sans cette preuve.
+satellite_enable_discovery_plugin: true
+
 # Chemins des certificats sur la cible, dérivés de certs_dest_dir. Role default (pas
 # group_vars/all) pour rester disponible quel que soit l'inventaire, conteneur inclus.
-# Seul satellite_installer les consomme (certificates n'utilise que certs_dest_dir).
 satellite_server_cert: "{{ certs_dest_dir }}/server.crt"
 satellite_server_key: "{{ certs_dest_dir }}/server.key"
 satellite_ca_bundle: "{{ certs_dest_dir }}/ca-bundle.crt"
@@ -14,14 +26,21 @@ satellite_ca_bundle: "{{ certs_dest_dir }}/ca-bundle.crt"
 # Construite une seule fois, utilisée telle quelle pour le --noop ET le run réel. On ne
 # maintient JAMAIS deux chaînes qui pourraient diverger entre ce qu'on teste et ce qu'on
 # exécute. Toute option ajoutée ici l'est pour les deux passes, automatiquement.
+# Les valeurs libres (organisation, emplacement, mot de passe) passent par `quote` : le
+# module command découpe la ligne comme un shell, un espace casserait l'argument.
 #
-# À VÉRIFIER (les noms d'options changent d'une mineure Satellite à l'autre — une option
-# plausible mais périmée passe lint/--check/stub et n'échoue que sur la VM de prod) :
-#   - le nom du scénario (--scenario satellite)
-#   - les options --certs-server-cert / --certs-server-key / --certs-server-ca-cert
-#   - --foreman-proxy-plugin-remote-execution-script-mode (forme exacte en 6.19)
-satellite_installer_args:
-  # Les 9 options d'architecture imposées (ne pas modifier sans validation) :
+# Confirmé par la doc 6.19 (source AsciiDoc) : --scenario satellite,
+# --foreman-initial-organization/-location, --certs-server-cert/-key/-ca-cert,
+# --foreman-proxy-plugin-remote-execution-script-mode pull-mqtt, --foreman-proxy-bmc,
+# --foreman-proxy-httpboot/-tftp, --tuning.
+satellite_installer_args: >-
+  {{ ['--scenario satellite']
+     + _satellite_installer_arch_args
+     + (['--enable-foreman-plugin-discovery'] if (satellite_enable_discovery_plugin | bool) else [])
+     + _satellite_installer_site_args }}
+
+# Les options d'architecture imposées (CLAUDE.md, ne pas modifier sans validation) :
+_satellite_installer_arch_args:
   - "--foreman-proxy-dns false"
   - "--foreman-proxy-dhcp false"
   - "--foreman-proxy-tftp true"
@@ -29,13 +48,15 @@ satellite_installer_args:
   - "--foreman-proxy-puppet false"
   - "--foreman-proxy-puppetca false"
   - "--foreman-proxy-plugin-remote-execution-script-mode pull-mqtt"
-  - "--enable-foreman-plugin-discovery"
   - "--foreman-proxy-bmc true"
-  # Tuning imposé :
   - "--tuning {{ satellite_tuning }}"
-  # Certificats custom dès le premier run (validés par preflight + certificates) :
+
+# Options propres au site : organisation/emplacement initiaux (le libellé de l'organisation
+# est dérivé du nom et DÉFINITIF), certificats custom dès le premier run, mot de passe admin.
+_satellite_installer_site_args:
+  - "--foreman-initial-organization {{ satellite_initial_organization | quote }}"
+  - "--foreman-initial-location {{ satellite_initial_location | quote }}"
   - "--certs-server-cert {{ satellite_server_cert }}"
   - "--certs-server-key {{ satellite_server_key }}"
   - "--certs-server-ca-cert {{ satellite_ca_bundle }}"
-  # Mot de passe admin initial :
-  - "--foreman-initial-admin-password {{ satellite_admin_password }}"
+  - "--foreman-initial-admin-password {{ satellite_admin_password | quote }}"

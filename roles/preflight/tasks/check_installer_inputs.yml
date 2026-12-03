@@ -1,0 +1,33 @@
+---
+# Organisation et emplacement initiaux : obligatoires, sans valeur par défaut. Actif même
+# sous simulate (pure logique de variables).
+- name: "Organisation et emplacement initiaux non vides"
+  ansible.builtin.assert:
+    that:
+      - (satellite_initial_organization | default('') | string | trim) | length > 0
+      - (satellite_initial_location | default('') | string | trim) | length > 0
+    fail_msg: >-
+      satellite_initial_organization et satellite_initial_location sont obligatoires
+      (organisation = « {{ satellite_initial_organization | default('') }} », emplacement =
+      « {{ satellite_initial_location | default('') }} »). Renseigne-les dans les variables
+      du site (hors dépôt) avant de déployer.
+    quiet: true
+
+# Le libellé (label) de l'organisation est dérivé du nom par Katello et NE PEUT PLUS être
+# changé ensuite (doc 6.19 : « cannot be changed afterwards »). On l'affiche pour qu'il soit
+# relu AVANT l'installation. Règle reproduite de Katello::Util::Model.labelize (branche
+# master) : chaque suite de caractères hors [A-Za-z0-9_-] devient « _ » ; un nom non ASCII
+# ou de plus de 128 caractères donne un UUID aléatoire. À VÉRIFIER sur la 6.19.
+# Détection non ASCII sans échappement Jinja (piège 2.14) : urlencode code chaque octet
+# ≥ 0x80 en %8x…%Fx, ce qu'aucun caractère ASCII ne produit.
+- name: "Libellé DÉFINITIF de l'organisation"
+  ansible.builtin.debug:
+    msg:
+      - "Organisation : « {{ satellite_initial_organization }} »"
+      - >-
+        Libellé dérivé : {{ 'UUID aléatoire (nom non ASCII ou > 128 caractères)'
+        if _non_ascii or (satellite_initial_organization | length) > 128
+        else '« ' ~ (satellite_initial_organization | regex_replace('[^A-Za-z0-9_-]+', '_')) ~ ' »' }}
+      - "Ce libellé ne pourra PLUS être changé après l'installation. Relis-le maintenant."
+  vars:
+    _non_ascii: "{{ (satellite_initial_organization | urlencode) is search('%[89A-Fa-f]') }}"

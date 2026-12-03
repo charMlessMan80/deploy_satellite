@@ -4,7 +4,8 @@ galaxy_info:
   namespace: satellite_deploy
   author: satellite-deploy
   description: >-
-    Exécute satellite-installer avec les options d'architecture imposées. Dry-run (--noop)
+    Installe le paquet satellite, valide les certificats (katello-certs-check), puis exécute
+    satellite-installer avec les options d'architecture imposées. Dry-run (--noop)
     systématique et affiché AVANT le run réel ; la ligne de commande est construite une
     seule fois (aucune divergence noop/run). Idempotent (garde sur le fichier de réponses).
   license: MIT
