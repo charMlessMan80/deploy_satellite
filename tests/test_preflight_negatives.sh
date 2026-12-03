@@ -5,10 +5,12 @@
 #
 # Couverts ici : guard_simulate, check_pristine, check_placeholders, check_certificate.
 # Non couverts (seed, dns, mounts, selinux/crypto, débit) : cf. tests/README.md, ils
-# nécessitent une VM/AD non représentable en conteneur UBI.
+# nécessitent une VM/AD non représentable dans le conteneur de test.
 set -uo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# Conteneur AlmaLinux 9 + ansible-core 2.14 obligatoires (cf. tests/lib/require_container.sh).
+source "${REPO_ROOT}/tests/lib/require_container.sh"
 cd "${REPO_ROOT}"
 
 CONTAINER="tests/inventory/container.yml"

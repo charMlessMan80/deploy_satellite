@@ -1,38 +1,43 @@
-# Cible SIMULÉE du harnais de test — un RHEL 9 NU (UBI 9), jamais un vrai Satellite.
+# Environnement d'exécution du HARNAIS DE TEST — AlmaLinux 9 + ansible-core 2.14.
 #
-# POURQUOI le paquet `satellite` n'est PAS ici et ne PEUT PAS y être :
-#   - il n'existe que dans les repos Satellite du CDN Red Hat, inaccessibles depuis UBI
-#     (UBI n'expose que baseos/appstream publics, pas de repo Satellite) ;
-#   - il tire Foreman, Katello, Pulp, PostgreSQL, Candlepin — des centaines de dépendances
-#     conçues pour une VM, pas pour une image de conteneur.
-# Donc les commandes réelles (satellite-installer, subscription-manager, katello-certs-check,
-# satellite-maintain) sont remplacées par les stubs de tests/stubs/, injectés via le PATH au
-# RUN (montés en volume, cf. tests/container_integration.sh), JAMAIS installés dans l'image :
-# l'image doit rester un RHEL nu, pour tester ce qu'on déploiera vraiment.
+# POURQUOI AlmaLinux 9 (et plus UBI 9) :
+#   - UBI n'expose qu'un sous-ensemble de BaseOS/AppStream : plusieurs paquets dont les rôles
+#     ont besoin (ansible-core du système, lvm2, xfsprogs…) n'y sont pas ;
+#   - AlmaLinux 9 est binairement compatible RHEL 9 et fournit, dans AppStream, le MÊME
+#     ansible-core que le seed (2.14.x sur Python 3.9).
 #
-# CONTENEUR NON PRIVILÉGIÉ, PAS de systemd (PID 1). Choix délibéré : passer à
-# registry.access.redhat.com/ubi9/ubi-init (systemd en PID 1) exigerait --privileged ou un
-# jeu de capacités + cgroups montés, que beaucoup de runners CI INTERDISENT. Un test qui ne
-# tourne pas en CI ne vaut rien. Conséquence assumée et inscrite au tableau de couverture :
-# os_prep `hostname` et `service: chronyd` ne sont pas idempotents ici (ils exigent systemd).
-# Bascule vers ubi-init possible plus tard SI la CI cible autorise --privileged.
+# POURQUOI ansible-core 2.14 DANS l'image : c'est la version du nœud de contrôle (seed).
+# Un test vert sur un ansible-core plus récent ne prouve rien pour le seed — deux bugs
+# d'échappement Jinja propres à cet écart de version ont déjà été trouvés dans un dépôt voisin.
+# La construction ÉCHOUE si AppStream ne fournit plus une 2.14 : on veut le savoir, pas
+# tester silencieusement sur une autre version.
 #
-# Ansible n'est PAS installé dans l'image : la cible est pilotée DEPUIS le poste via
-# containers.podman.podman — on teste ainsi aussi la couche de connexion, un endroit où les
-# playbooks cassent. Seul python3 est requis (interpréteur des modules Ansible distants).
+# Les suites tournent DANS ce conteneur (tests/run_in_container.sh), en connection=local :
+# la « cible » est le conteneur lui-même. Les rôles qui modifient le système (fichiers sous
+# /tmp, /root, paquets…) modifient donc le conteneur jetable, jamais le poste de dev.
+#
+# Le paquet `satellite` n'est PAS ici et ne peut pas y être : il n'existe que dans les repos
+# Satellite du CDN Red Hat. satellite-installer, subscription-manager, katello-certs-check et
+# satellite-maintain sont remplacés par les stubs de tests/stubs/ (PATH préfixé sous
+# simulate), montés avec le dépôt au run, jamais installés dans l'image.
+#
+# CONTENEUR NON PRIVILÉGIÉ, PAS de systemd (PID 1) : un test qui exige --privileged ne tourne
+# pas sur la plupart des CI. Conséquence assumée (cf. tests/README.md) : `hostname` et
+# `service: chronyd` d'os_prep ne sont pas exerçables ici.
 
-FROM registry.access.redhat.com/ubi9/ubi:latest
+FROM quay.io/almalinuxorg/almalinux:9
 
-# Paquets minimaux réellement présents dans les repos UBI et utiles au harnais :
-#   python3  : interpréteur des modules Ansible pilotés à distance
-#   openssl  : lecture du certificat (preflight check_certificate, si joué en réel)
-#   iproute  : fournit `ss` (post_checks : ports en écoute)
-RUN dnf -y install --nodocs python3 openssl iproute \
+# ansible-core : 2.14.x d'AppStream (version du seed).
+# openssl     : génération des certificats/PFX de test, lecture CN/SAN.
+# iproute     : `ss` (post_checks).
+# procps-ng, hostname, findutils, diffutils : utilitaires appelés par les suites.
+RUN dnf -y install --nodocs ansible-core python3 openssl iproute procps-ng hostname \
+      findutils diffutils \
     && dnf clean all
 
-# On reste root : la cible réelle est root et les rôles posent des fichiers root (certs 0600).
-# Fidélité à la cible, sans avoir besoin de --privileged.
-USER root
+RUN ansible --version | head -1 | grep -q 'core 2\.14\.' \
+    || { echo "ansible-core 2.14 introuvable dans AppStream : le harnais ne testerait plus la version du seed" >&2; exit 1; }
 
-# Garder le conteneur vivant pour que podman s'y connecte (pas de systemd en PID 1).
+USER root
+WORKDIR /repo
 CMD ["sleep", "infinity"]

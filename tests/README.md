@@ -5,14 +5,17 @@ de test et les scripts d'assertion.
 
 ## Lancer
 
+Toutes les suites tournent **dans le conteneur AlmaLinux 9 / ansible-core 2.14**
+(`Containerfile`), la version du seed. `make` construit l'image (cache) puis lance la suite
+demandée dans un conteneur jetable où le dépôt est monté en `/repo`. Lancée directement sur
+le poste, ou avec un autre ansible-core, une suite **refuse** de tourner
+(`tests/lib/require_container.sh`, rc 3) : en `connection=local`, elle modifierait le poste.
+
 ```bash
-make lint                  # yamllint + ansible-lint + syntax-check
-make test-certs            # génère les certs jetables (prérequis, non commis)
-make test-vars             # symétrie des variables (all + env ⊆ double de test)
-make test-preflight        # cas négatifs + happy path du rôle preflight
-make test-certificates     # cas positif + négatif du rôle certificates
-make test-blocking         # preuve que preflight en pre_tasks bloque les rôles
-make test                  # enchaîne tout ce qui est testable hors ligne
+make test                  # toutes les suites obligatoires (tests/run_all.sh, en conteneur)
+make test-preflight        # une suite (même chose pour test-certificates, test-installer…)
+bash tests/run_in_container.sh tests/test_x.sh   # équivalent direct
+make lint                  # yamllint + ansible-lint + syntax-check (sur le poste)
 ```
 
 Exécuter les playbooks passe par `./run.sh` (fait `cd` à la racine avant Ansible) :
@@ -34,7 +37,7 @@ sautés. Le tableau dit explicitement ce qui est couvert.
 | `check_dns` (A + PTR)   | non | non | Sauté sous `simulate`. Nécessite le DNS de l'AD, absent du poste de dev. |
 | `check_certificate`     | oui | oui (mauvais CN/SAN) | — |
 | `check_pristine`        | oui (absence) | oui (faux `satellite-answers.yaml`) | — |
-| `check_mounts`          | non | non | Sauté sous `simulate`. XFS/LVM dédiés non représentables dans un conteneur UBI. |
+| `check_mounts`          | non | non | Sauté sous `simulate`. XFS/LVM dédiés non représentables dans le conteneur. |
 | `check_selinux_crypto`  | non | non | Sauté sous `simulate`. SELinux non exposé dans un conteneur comme sur une VM. |
 | `check_placeholders` (vars + secrets vault) | oui | oui (`<<...>>` sur une var ET sur un secret vault) | — |
 | `check_disk_throughput` | non | n/a | Avertissement, jamais bloquant. Sauté sous `simulate`. |
@@ -64,7 +67,7 @@ sautés. Le tableau dit explicitement ce qui est couvert.
 | `--noop` systématique avant le run | oui (dry-run journalisé) | — | — |
 | idempotence (garde sur answers) | oui (answers présent → non relancé) | — | — |
 | échec bloquant | — | oui (stub rc=1 → arrêt) | — |
-| installation RÉELLE | non | — | **Non couvert** : le vrai satellite-installer exige le paquet `satellite`, absent d'UBI. Seule la ligne construite est vérifiable hors ligne. |
+| installation RÉELLE | non | — | **Non couvert** : le vrai satellite-installer exige le paquet `satellite`, absent du conteneur (repos Satellite du CDN uniquement). Seule la ligne construite est vérifiable hors ligne. |
 
 ### Rôle `post_checks`
 
@@ -80,8 +83,8 @@ sautés. Le tableau dit explicitement ce qui est couvert.
 | Tâche | Testé positif | Testé négatif | Non couvert — pourquoi |
 |---|:---:|:---:|---|
 | template chrony (rendu) | oui (rendu vérifié) | — | — |
-| paquets de base (`dnf`) | non | — | **`os_prep_base_packages` vidé sur le conteneur** : `hyperv-daemons`/`sos` absents des repos UBI hors ligne. La liste réelle sera testée quand une cible RHEL sera disponible. |
-| `hostname` (FQDN) | non | — | **Nécessite systemd.** Pas idempotent dans un conteneur UBI nu. Décidé : conteneur **nu, non privilégié** (CI cible inconnue → on ne parie pas sur `--privileged`). Bascule `ubi-init` possible plus tard si la CI l'autorise. |
+| paquets de base (`dnf`) | non | — | **`os_prep_base_packages` vidé sur le conteneur** : liste vidée dans le double de test ; la liste réelle est vérifiée sur la VM (FIRST-DEPLOY). |
+| `hostname` (FQDN) | non | — | **Nécessite systemd.** Non exerçable dans le conteneur non privilégié (CI cible inconnue → on ne parie pas sur `--privileged`). |
 | `service: chronyd` (started/enabled) | non | — | **Nécessite systemd.** Même raison que `hostname`. |
 
 ### Playbook complet `deploy_satellite.yml`
@@ -123,18 +126,17 @@ La vraie protection reste le `.gitignore` (`vault.yml`, `tests/certs/`) + la dis
 vault. `tests/` est exclu du scan (fausses valeurs par conception). Ce test attrape le secret
 collé par accident, pas l'attaquant — la ligne verte ne doit pas endormir la vigilance.
 
-## Intégration conteneur (podman) — limite assumée
+## Conteneur de test : ce qu'il permet, ce qu'il ne permet pas
 
-Le `Containerfile` fournit une cible UBI 9 nue pour piloter les rôles via
-`containers.podman.podman`. **Mais le déploiement bout-en-bout n'y est pas jouable** :
-`os_prep` (`hostname`, `service: chronyd`) exige systemd, absent d'un conteneur non
-privilégié. Le conteneur sert donc à des vérifications isolées par rôle, pas à un
-`deploy_satellite.yml` complet. Le vrai bout-en-bout exige une VM (ou un conteneur
-`ubi-init` privilégié, non retenu — cf. tableau `os_prep`).
+Le conteneur AlmaLinux 9 est à la fois l'**environnement d'exécution** (ansible-core 2.14,
+Python 3.9, comme le seed) et la **cible simulée** (`connection=local`). Les rôles qui
+modifient le système le font donc dans un conteneur jetable.
 
-Le garde-fou le plus critique — `preflight` en `pre_tasks` qui bloque les rôles — est,
-lui, prouvé **sans** conteneur (`make test-blocking`, rôle marqueur), donc indépendant de
-podman.
+Il est **non privilégié et sans systemd** : `os_prep` (`hostname`, `service: chronyd`) n'y est
+pas exerçable, et le déploiement bout-en-bout reste réservé à une vraie VM.
+
+Le garde-fou le plus critique — `preflight` en `pre_tasks` qui bloque les rôles — est prouvé
+par `make test-blocking` (rôle marqueur à la place des vrais rôles).
 
 ## Pourquoi `simulate` est sûr
 

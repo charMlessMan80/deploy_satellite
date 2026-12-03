@@ -141,7 +141,12 @@ Tous **bloquants**, sauf mention contraire :
 Le dépôt doit être validable sans machine cible.
 
 - **Gates statiques** : `yamllint` + `ansible-lint` + `--syntax-check`, enchaînés par `./lint.sh`.
-- **Conteneur UBI 9** (`Containerfile`) comme cible simulée, avec `tests/inventory/container.yml`.
+- **Conteneur AlmaLinux 9 avec ansible-core 2.14** (`Containerfile`), la version du seed : les
+  suites tournent **dans** ce conteneur (`make test` → `tests/run_in_container.sh`), qui sert
+  aussi de cible simulée (`tests/inventory/container.yml`, connection `local`). Elles refusent
+  de tourner sur le poste ou avec une autre version d'ansible-core
+  (`tests/lib/require_container.sh`). UBI 9 a été abandonné : il ne fournit pas tous les
+  paquets nécessaires.
 - **Stubs** (`tests/stubs/`) : faux `satellite-installer`, `satellite-maintain`,
   `subscription-manager`, `katello-certs-check` qui **journalisent leurs arguments** et renvoient un
   code de sortie configurable. Activés par `simulate: true` + `PATH` préfixé.

@@ -21,6 +21,8 @@
 set -uo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# Conteneur AlmaLinux 9 + ansible-core 2.14 obligatoires (cf. tests/lib/require_container.sh).
+source "${REPO_ROOT}/tests/lib/require_container.sh"
 cd "${REPO_ROOT}"
 
 # Fichiers de variables scannés : group_vars d'environnement + double de test. Le vrai

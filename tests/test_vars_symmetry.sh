@@ -14,6 +14,8 @@
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# Conteneur AlmaLinux 9 + ansible-core 2.14 obligatoires (cf. tests/lib/require_container.sh).
+source "${REPO_ROOT}/tests/lib/require_container.sh"
 TEST_VARS="${REPO_ROOT}/tests/inventory/group_vars/satellite_test/main.yml"
 # Le conteneur (satellite_test) ne charge PAS inventory/group_vars/ (adjacence : ces
 # group_vars sont voisins de prod.yml/qual.yml, pas de container.yml). Donc TOUTE clé de

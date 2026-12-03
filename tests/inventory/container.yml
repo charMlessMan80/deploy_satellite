@@ -1,25 +1,20 @@
 ---
 # Cible SIMULÉE du harnais de test — jamais un vrai Satellite.
-# Le conteneur UBI 9 (Containerfile) tient lieu de machine cible : le paquet
-# `satellite` n'y existe pas, et les commandes réelles (satellite-installer,
-# subscription-manager, katello-certs-check, satellite-maintain) sont remplacées
-# par les stubs de tests/stubs/ dès que `simulate: true` (PATH préfixé).
+# Les suites tournent DANS le conteneur AlmaLinux 9 / ansible-core 2.14 (Containerfile,
+# tests/run_in_container.sh) : la cible est le conteneur lui-même, d'où connection=local.
+# Ce que les rôles modifient l'est dans le conteneur jetable, jamais sur le poste de dev
+# (tests/lib/require_container.sh refuse toute suite lancée hors conteneur).
 #
-# Contrairement à prod/qual, on assume ici une connexion explicite au conteneur
-# (pas de DNS, pas de PTR) : c'est une cible jetable, pas un Satellite de production.
+# Le paquet `satellite` n'y existe pas : satellite-installer, subscription-manager,
+# katello-certs-check et satellite-maintain sont remplacés par les stubs de tests/stubs/ dès
+# que `simulate: true` (PATH préfixé).
+#
 # La cible appartient à un groupe distinct `satellite_test` pour ne PAS hériter des
 # placeholders <<...>> de satellite_prod/satellite_qual ; ses valeurs de test vivent
 # dans tests/inventory/group_vars/satellite_test/ (double symétrique des env).
-#
-# Connexion podman depuis le poste de dev vers un conteneur UBI 9 qui tourne : le
-# conteneur reste un RHEL 9 nu (ni Ansible ni Python installés à l'intérieur), ce qui
-# permet aussi de tester la couche de connexion — un endroit où les playbooks cassent.
-# Le nom d'hôte d'inventaire `satellite-test` doit correspondre au nom du conteneur.
 all:
   children:
     satellite_test:
       hosts:
         satellite-test:
-          # À VÉRIFIER : containers.podman.podman ou community.docker.docker selon
-          # le moteur disponible sur le poste. Retenu : podman.
-          ansible_connection: containers.podman.podman
+          ansible_connection: local
