@@ -36,6 +36,7 @@ sautés. Le tableau dit explicitement ce qui est couvert.
 | `check_seed`            | non | non | Sauté sous `simulate`. Dépend du `hostname -f` réel du seed, non représentable hors infra. |
 | `check_site_vars`       | oui | oui (alias, org, emplacement, URL HPAM, seed vides) | — |
 | `check_system`          | oui | oui (RAM, CPU, swap, RHEL 8, aarch64, /var/log, cumul sur /, /tmp noexec, aucun montage, hostname court, majuscules, locale, compte SSSD) | Distribution RHEL (conteneur AlmaLinux) ; vrais faits de la VM ; **mémoire dynamique Hyper-V : non détectable, contrôle manuel**. |
+| `check_time` (chrony) | oui (sortie réelle de `chronyc tracking`, stub) | oui (non synchronisé, décalage 2,5 s, chronyd injoignable) | Vrai chronyd : sur la VM. |
 | `check_dns` (A + PTR + alias) | oui (résolution réelle : `--hostname`/`--add-host`) | oui (alias non résolu, alias ailleurs, PTR ≠ FQDN) | DNS de l'AD : sur la VM. |
 | racine du PFX ancre active de la cible | oui | oui (racine retirée du magasin) | — |
 | `check_certificate` (PFX) | oui (moderne ; ancien format signalé) | oui (FQDN absent, alias absent, sans racine, clé non appariée, non PKCS#12, mauvais mot de passe, secret introuvable, alias = FQDN, alias vide, PFX 0644, répertoire 0755, autre propriétaire, PFX absent) | Vrai PFX de la PKI et vrai HPAM : sur le seed. |
@@ -120,10 +121,8 @@ sautés. Le tableau dit explicitement ce qui est couvert.
 
 | Tâche | Testé positif | Testé négatif | Non couvert — pourquoi |
 |---|:---:|:---:|---|
-| template chrony (rendu) | oui (rendu vérifié) | — | — |
 | paquets de base (`dnf`) | non | — | **`os_prep_base_packages` vidé sur le conteneur** : liste vidée dans le double de test ; la liste réelle est vérifiée sur la VM (FIRST-DEPLOY). |
 | `hostname` (FQDN) | non | — | **Nécessite systemd.** Non exerçable dans le conteneur non privilégié (CI cible inconnue → on ne parie pas sur `--privileged`). |
-| `service: chronyd` (started/enabled) | non | — | **Nécessite systemd.** Même raison que `hostname`. |
 
 ### Playbook complet `deploy_satellite.yml`
 
@@ -178,7 +177,7 @@ Le conteneur AlmaLinux 9 est à la fois l'**environnement d'exécution** (ansibl
 Python 3.9, comme le seed) et la **cible simulée** (`connection=local`). Les rôles qui
 modifient le système le font donc dans un conteneur jetable.
 
-Il est **non privilégié et sans systemd** : `os_prep` (`hostname`, `service: chronyd`) n'y est
+Il est **non privilégié et sans systemd** : `os_prep` (`hostname`) n'y est
 pas exerçable, et le déploiement bout-en-bout reste réservé à une vraie VM.
 
 Le garde-fou le plus critique — `preflight` en `pre_tasks` qui bloque les rôles — est prouvé

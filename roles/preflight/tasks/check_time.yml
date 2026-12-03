@@ -1,0 +1,38 @@
+---
+# Horloge synchronisée. chrony est configuré par rhel_post_install (propriétaire) : ce dépôt
+# ne le modifie pas, il VÉRIFIE (bloquant). Une horloge fausse casse la validation TLS et
+# Kerberos. Sous simulate : `chronyc` est un stub (sortie réelle de chronyc tracking).
+- name: "Horloge : état de chrony"
+  ansible.builtin.command:
+    argv: [chronyc, tracking]
+  environment: "{{ _preflight_env }}"
+  register: _preflight_chrony
+  changed_when: false
+  check_mode: false   # lecture seule
+  failed_when: false
+
+# Analyse sans expression régulière à antislash (piège d'échappement Jinja en 2.14) :
+# lignes « Clé : valeur » découpées au premier « : ».
+- name: "Horloge : synchronisée, décalage maximal {{ _preflight_max_clock_offset_s }} s"
+  ansible.builtin.assert:
+    that:
+      - _preflight_chrony.rc == 0
+      - _leap == 'Normal'
+      - _offset | float | abs < _preflight_max_clock_offset_s
+    fail_msg: >-
+      Horloge non synchronisée : {{ 'chronyc indisponible (' ~ (_preflight_chrony.stderr | default('') | trim) ~ ')'
+      if _preflight_chrony.rc != 0 else 'Leap status « ' ~ _leap ~ ' », décalage ' ~ _offset ~ ' s' }}.
+      chrony est géré par rhel_post_install : corrige-le là (sources = contrôleurs de domaine),
+      puis `chronyc tracking`.
+    success_msg: "Horloge synchronisée (décalage {{ _offset }} s, référence {{ _ref }})."
+  vars:
+    _kv: >-
+      {%- set d = {} -%}
+      {%- for l in _preflight_chrony.stdout_lines if ':' in l -%}
+      {%- set kv = l.split(':', 1) -%}
+      {%- set _ = d.update({kv[0] | trim: kv[1] | trim}) -%}
+      {%- endfor -%}
+      {{ d }}
+    _leap: "{{ _kv['Leap status'] | default('inconnu') }}"
+    _offset: "{{ (_kv['System time'] | default('999 seconds')).split(' ')[0] }}"
+    _ref: "{{ _kv['Reference ID'] | default('?') }}"

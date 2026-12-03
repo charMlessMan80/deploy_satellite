@@ -27,7 +27,6 @@
       satellite_pfx_path: "{{ satellite_pfx_path }}"
       satellite_pfx_password_hpam_title: "{{ satellite_pfx_password_hpam_title }}"
       satellite_pfx_password_hpam_folder: "{{ satellite_pfx_password_hpam_folder }}"
-      ad_dc_ntp_servers: "{{ ad_dc_ntp_servers | join(',') }}"
 
 # Secrets du vault : mêmes placeholders possibles (<<CHANGE_ME>>, <<PROD_ACTIVATION_KEY>>).
 # On boucle sur les NOMS (pas un dict {clé: valeur}) et on lit la valeur via lookup('vars')

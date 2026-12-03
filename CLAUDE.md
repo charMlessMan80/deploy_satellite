@@ -150,6 +150,8 @@ Tous **bloquants**, sauf mention contraire :
   `hostname -f` = FQDN en minuscules, locale UTF-8 dans la session Ansible, aucun compte
   système Satellite fourni par SSSD. Mémoire dynamique Hyper-V : contrôle **manuel**
   (FIRST-DEPLOY), aucune détection fiable depuis l'invité.
+- **Horloge synchronisée** (`chronyc tracking` : Leap status Normal, décalage < 1 s). chrony
+  appartient à rhel_post_install : ce dépôt ne le configure pas, il le vérifie.
 - FQDN résolvable **en direct et en inverse** (le PTR, pas seulement le A record) ; **alias**
   résolu vers la même adresse
 - Racine de la chaîne du PFX **ancre active** du magasin de confiance de la cible

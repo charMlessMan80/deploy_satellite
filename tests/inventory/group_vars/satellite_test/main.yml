@@ -81,9 +81,5 @@ hpam_ca_path: "{{ inventory_dir }}/../certs/hpam/ca.crt"
 ansible_ssh_common_args: ""
 ansible_host: localhost
 
-# Overrides os_prep pour le conteneur UBI (pas de vrai AD ; paquets/services réels gérés
-# quand le Containerfile existera). DC factice (.invalid) et liste de paquets vide pour
-# l'instant → la tâche dnf se saute proprement (when: length > 0).
-ad_dc_ntp_servers:
-  - "ntp-test.invalid"
+# os_prep dans le conteneur : liste de paquets vide → la tâche dnf se saute proprement.
 os_prep_base_packages: []

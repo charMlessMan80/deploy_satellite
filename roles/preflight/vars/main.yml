@@ -36,6 +36,10 @@ _preflight_satellite_accounts:
   - redis
   - tomcat
 
+# Horloge : décalage maximal toléré (s). La validation TLS et Kerberos dépendent d'une
+# horloge juste (doc : « SSL certificate verification might fail »).
+_preflight_max_clock_offset_s: 1.0
+
 # Magasin de confiance EXTRAIT (update-ca-trust) : n'y figurent que les ancres ACTIVES.
 _preflight_ca_bundle: /etc/pki/tls/certs/ca-bundle.crt
 

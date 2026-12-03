@@ -1,0 +1,13 @@
+Reference ID    : 0A630001 (ntp-test.invalid)
+Stratum         : 3
+Ref time (UTC)  : Thu Dec 03 10:00:00 2026
+System time     : 2.500000000 seconds slow of NTP time
+Last offset     : +0.000012345 seconds
+RMS offset      : 0.000045678 seconds
+Frequency       : 1.234 ppm slow
+Residual freq   : +0.001 ppm
+Skew            : 0.012 ppm
+Root delay      : 0.001234567 seconds
+Root dispersion : 0.000456789 seconds
+Update interval : 64.5 seconds
+Leap status     : Normal

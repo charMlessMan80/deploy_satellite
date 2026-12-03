@@ -30,7 +30,7 @@ trust_test_root >/dev/null
 PROBE="$(mktemp /tmp/preflight_probe.XXXXXX.yml)"
 FAKE_SCEN="$(mktemp -d /tmp/satellite-scenarios.XXXXXX)"
 PERM="$(mktemp -d /tmp/pfx-perm.XXXXXX)"   # copies du PFX aux droits volontairement faux
-STUBCTL=(.hostname_short .hostname_fqdn .locale_charmap .getent_sss)
+STUBCTL=(.hostname_short .hostname_fqdn .locale_charmap .getent_sss .chrony .chrony_rc)
 clear_stubs() { local f; for f in "${STUBCTL[@]}"; do rm -f "tests/stubs/${f}"; done; }
 trap 'stop_fake_hpam; clear_stubs; rm -f "${PROBE}"; rm -rf "${FAKE_SCEN}" "${PERM}"' EXIT
 start_fake_hpam
@@ -225,6 +225,15 @@ sys_case "locale non UTF-8" "Encodage « ANSI_X3.4-1968 »"
 clear_stubs
 printf 'postgres\nfoo\n' > tests/stubs/.getent_sss
 sys_case "compte postgres fourni par SSSD" "Comptes fournis par SSSD/AD : passwd/postgres, group/postgres"
+clear_stubs
+
+# h-bis) Horloge (chrony géré par rhel_post_install, vérifié ici)
+echo unsynced > tests/stubs/.chrony
+sys_case "horloge non synchronisée" "Leap status « Not synchronised »"
+echo offset > tests/stubs/.chrony
+sys_case "décalage de 2,5 s" "décalage 2.500000000 s"
+clear_stubs; echo 1 > tests/stubs/.chrony_rc
+sys_case "chronyd injoignable" "chronyc indisponible"
 clear_stubs
 
 # i) DNS (réel : --hostname/--add-host du conteneur)

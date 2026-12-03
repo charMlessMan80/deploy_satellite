@@ -24,10 +24,6 @@ ansible_host: "{{ satellite_fqdn }}"
 # SSH direct sur le même VLAN que le seed.
 ansible_ssh_common_args: ""
 
-# Sources NTP = contrôleurs de domaine AD. Liste vide ici : la configuration chrony quitte
-# ce dépôt (rhel_post_install en est propriétaire, commit chrony à venir).
-ad_dc_ntp_servers: []
-
 # Certificats : le PFX (satellite_pfx_path, par environnement) est extrait sur la cible dans
 # ce répertoire (0700 root) pour satellite-installer. Var commune : certificates y écrit,
 # satellite_installer y lit.

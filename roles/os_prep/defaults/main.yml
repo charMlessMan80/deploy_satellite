@@ -1,11 +1,11 @@
 ---
 # Paquets de base strictement nécessaires — pas un de plus.
-#   chrony          : NTP (Kerberos et validation SSL dépendent d'une horloge juste)
 #   sos             : collecte de diagnostic exigée par le support Red Hat
 #   hyperv-daemons  : intégrations invité Hyper-V. Déjà dans le %packages du Kickstart,
 #                     redonné ici en present (idempotent) pour couvrir une VM qui n'aurait
 #                     pas été créée par notre chaîne.
+# chrony n'y est plus : rhel_post_install l'installe et le configure ; le preflight vérifie
+# la synchronisation.
 os_prep_base_packages:
-  - chrony
   - sos
   - hyperv-daemons

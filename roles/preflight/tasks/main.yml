@@ -20,6 +20,9 @@
 - name: "Prérequis système (RAM, CPU, swap, OS, espace, /tmp, nom d'hôte, locale, comptes)"
   ansible.builtin.import_tasks: check_system.yml
 
+- name: "Horloge synchronisée (chrony géré par rhel_post_install, vérifié ici)"
+  ansible.builtin.import_tasks: check_time.yml
+
 - name: "FQDN résolvable en direct et en inverse (PTR), alias vers la même adresse"
   ansible.builtin.import_tasks: check_dns.yml
 

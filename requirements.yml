@@ -5,4 +5,4 @@
 # les post-checks tapent /api/status via ansible.builtin.uri.
 collections:
   - name: ansible.posix        # selinux, mount facts, sysctl
-  - name: community.general    # utilitaires divers (chrony, etc.)
+  - name: community.general    # utilitaires divers

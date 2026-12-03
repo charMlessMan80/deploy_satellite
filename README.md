@@ -70,7 +70,7 @@ ne rapportent aucun `changed` à re-application isolée), pas au niveau du playb
 
 > **Première VM ? Lis [docs/FIRST-DEPLOY.md](docs/FIRST-DEPLOY.md).** C'est la check-list
 > ordonnée de tout ce que le harnais hors-ligne ne peut pas prouver et qu'il faut vérifier à
-> la main (register CDN, `hostname`/`chronyd` sous systemd, `/api/status`, ports, noms
+> la main (register CDN, `hostname` sous systemd, `/api/status`, ports, noms
 > d'options `# À VÉRIFIER`), avec le point de non-retour de l'installer.
 
 ## Tester en local (sans machine cible)

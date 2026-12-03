@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# STUB de chronyc (sous simulate). `chronyc tracking` renvoie la fixture désignée par le
+# fichier de contrôle .chrony (synced par défaut ; unsynced, offset pour les cas négatifs) ;
+# .chrony_rc force un code retour (chronyd absent).
+here="$(cd "$(dirname "$0")" && pwd)"
+fx="$(cat "${here}/.chrony" 2>/dev/null || echo synced)"
+[[ -f "${here}/.chrony_rc" ]] && { echo "506 Cannot talk to daemon" >&2; exit "$(cat "${here}/.chrony_rc")"; }
+cat "${here}/../fixtures/chrony/${fx}.txt"

@@ -99,11 +99,10 @@ l'ordre, les étapes ci-dessous — chacune **non couverte hors ligne**.
 
 ### 2a. `os_prep` — exige systemd (jamais testé hors ligne)
 
-- Paquets de base installés. 🔎 `rpm -q chrony sos hyperv-daemons`.
+- Paquets de base installés. 🔎 `rpm -q sos hyperv-daemons`.
 - Hostname == FQDN. 🔎 `hostname -f`.
-- ⚠️ **`chronyd` actif ET synchronisé vers les DC AD.** 🔎 `systemctl is-active chronyd` +
-  `chronyc sources` → source AD, offset faible. Une horloge fausse casse Kerberos et la
-  validation SSL — deux dépendances dures de Satellite.
+- chrony : **non modifié** (rhel_post_install en est propriétaire). Le preflight a déjà
+  exigé une horloge synchronisée (`chronyc tracking` : Leap status Normal, décalage < 1 s).
 
 ### 2b. `certificates`
 

@@ -1,5 +1,0 @@
----
-- name: "Redémarrer chronyd"
-  ansible.builtin.service:
-    name: chronyd
-    state: restarted
