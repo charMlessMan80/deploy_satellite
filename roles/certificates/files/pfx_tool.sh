@@ -2,6 +2,7 @@
 # Outil PFX (PKCS#12) du dépôt. UNE source pour la lecture du PFX, utilisée à deux endroits :
 #   probe   PFX          nœud de contrôle (preflight) : contrôles, AUCUN fichier secret écrit
 #   extract PFX DESTDIR  cible (rôle certificates)    : server.key / server.crt / ca-bundle.crt
+#   root    PFX          nœud de contrôle (preflight) : certificat RACINE de la chaîne (public)
 #
 # MOT DE PASSE : première ligne de stdin, jamais en argument ni en variable d'environnement
 # (visibles dans `ps` et /proc/<pid>/environ). Il est transmis à chaque openssl par un
@@ -19,10 +20,10 @@
 set -uo pipefail
 umask 077
 
-usage() { echo "usage: $0 probe PFX | extract PFX DESTDIR  (mot de passe sur stdin)" >&2; exit 2; }
+usage() { echo "usage: $0 probe PFX | root PFX | extract PFX DESTDIR  (mot de passe sur stdin)" >&2; exit 2; }
 [[ $# -ge 2 ]] || usage
 MODE="$1" PFX="$2" DEST="${3:-}"
-[[ "${MODE}" == probe || ( "${MODE}" == extract && -n "${DEST}" ) ]] || usage
+[[ "${MODE}" == probe || "${MODE}" == root || ( "${MODE}" == extract && -n "${DEST}" ) ]] || usage
 
 IFS= read -r PW || true
 [[ -r "${PFX}" && -f "${PFX}" ]] || { echo "ERREUR=PFX absent ou illisible : ${PFX}" >&2; exit 11; }
@@ -51,7 +52,7 @@ elif [[ "${err}" == *"unsupported"* ]]; then
 else
   echo "ERREUR=fichier illisible ou non PKCS#12 : $(head -1 <<<"${err}")" >&2; exit 11
 fi
-echo "FORMAT=${FORMAT}"
+[[ "${MODE}" == root ]] || echo "FORMAT=${FORMAT}"
 
 work="$(mktemp -d "${TMPDIR:-/tmp}/pfx_tool.XXXXXX")" || exit 14
 trap 'rm -rf "${work}"' EXIT
@@ -71,7 +72,13 @@ for f in "${work}"/ca-*.pem; do
   if [[ "${h[0]}" == "${h[1]}" ]]; then roots+=("${f}"); else inter+=("${f}"); fi
 done
 cat "${inter[@]}" "${roots[@]}" > "${work}/ca-bundle.crt" 2>/dev/null
+if [[ "${MODE}" == root ]]; then
+  [[ ${#roots[@]} -eq 1 ]] || { echo "ERREUR=${#roots[@]} racine(s) dans le PFX (1 attendue)" >&2; exit 13; }
+  cat "${roots[0]}"; exit 0
+fi
 echo "CHAIN_INTERMEDIATES=${#inter[@]}"
+[[ ${#roots[@]} -ge 1 ]] && echo "ROOT_CN=$(openssl x509 -in "${roots[0]}" -noout -subject -nameopt RFC2253 \
+  | sed -n 's/^subject=//p' | tr ',' '\n' | sed -n 's/^CN=//p')"
 echo "CHAIN_ROOTS=${#roots[@]}"
 
 # Correspondance clé / certificat par comparaison des clés publiques. La clé privée ne

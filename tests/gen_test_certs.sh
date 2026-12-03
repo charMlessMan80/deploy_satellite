@@ -62,6 +62,8 @@ pfx() {  # répertoire  feuille  fichier-chaîne  [options openssl]
 }
 
 cat "${work}/inter.crt" "${work}/root.crt" > "${work}/chain.pem"
+# Racine publique, à installer dans le magasin de confiance du conteneur (VM « conforme »).
+mkdir -p "${CERT_ROOT}/pki"; cp "${work}/root.crt" "${CERT_ROOT}/pki/root.crt"
 
 leaf good "DNS:${FQDN},DNS:${ALIAS}" "${ALIAS}"
 pfx test good "${work}/chain.pem"

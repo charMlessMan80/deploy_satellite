@@ -38,6 +38,11 @@ préparé.
 5. **Disque de données** présent (vierge) — préparé à l'étape 1-bis — : `/var/lib/pulp` et
    `/var/lib/pgsql` montés, **XFS**, aux tailles de la matrice, sur périphérique distinct de `/`.
 6. **SELinux `enforcing`**, **crypto-policy `DEFAULT`**.
+6-bis. ⚠️ **Mémoire Hyper-V STATIQUE** (contrôle manuel, aucune détection fiable depuis
+   l'invité) : 20 Go est exactement le minimum ; avec la mémoire dynamique, l'invité peut
+   voir moins et l'installer refuse sous 90 % de 20 Gio. 🔎 côté hôte Hyper-V :
+   `Get-VMMemory -VMName <vm>` → `DynamicMemoryEnabled : False`, `Startup` ≥ 20 Go.
+   🔎 côté invité : `grep MemTotal /proc/meminfo` ≥ 18 874 368 kB (le preflight le vérifie).
 7. Le playbook tourne **depuis le bon seed** (`hostname -f` == `expected_seed`).
 
 ---

@@ -17,7 +17,10 @@
 - name: "Exécution depuis le bon seed"
   ansible.builtin.import_tasks: check_seed.yml
 
-- name: "FQDN résolvable en direct et en inverse (PTR)"
+- name: "Prérequis système (RAM, CPU, swap, OS, espace, /tmp, nom d'hôte, locale, comptes)"
+  ansible.builtin.import_tasks: check_system.yml
+
+- name: "FQDN résolvable en direct et en inverse (PTR), alias vers la même adresse"
   ansible.builtin.import_tasks: check_dns.yml
 
 - name: "PFX : droits, mot de passe HPAM, clé, SAN exacts (FQDN + alias), chaîne"

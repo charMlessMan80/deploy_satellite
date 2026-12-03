@@ -143,7 +143,16 @@ hôtes. Sur-allouer les workers Puma/Dynflow dégrade les performances. Ne propo
 
 Tous **bloquants**, sauf mention contraire :
 
-- FQDN résolvable **en direct et en inverse** (le PTR, pas seulement le A record)
+- Variables du site renseignées (`check_site_vars`)
+- **Système** : RAM ≥ 18 432 Mio (90 % de 20 Gio, seuil de refus de l'installer), ≥ 4 CPU,
+  swap ≥ 4 Gio, RHEL 9 x86_64, espace libre agrégé par système de fichiers (`/usr` 10 Gio,
+  `/var/log` 10 Gio, `/opt/puppetlabs` 0,5 Gio), `/tmp` sans `noexec`, `hostname` =
+  `hostname -f` = FQDN en minuscules, locale UTF-8 dans la session Ansible, aucun compte
+  système Satellite fourni par SSSD. Mémoire dynamique Hyper-V : contrôle **manuel**
+  (FIRST-DEPLOY), aucune détection fiable depuis l'invité.
+- FQDN résolvable **en direct et en inverse** (le PTR, pas seulement le A record) ; **alias**
+  résolu vers la même adresse
+- Racine de la chaîne du PFX **ancre active** du magasin de confiance de la cible
 - Le playbook tourne **depuis le seed de l'environnement ciblé** : compare le hostname réel du nœud
   de contrôle (`hostname -f` délégué à `localhost`) à `expected_seed` défini en `group_vars`. Une
   variable `seed_node` documentaire ne suffit pas — elle n'empêche pas de lancer la prod depuis le

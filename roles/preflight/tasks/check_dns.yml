@@ -1,7 +1,9 @@
 ---
-# FQDN résolvable en direct ET en inverse. Le PTR est le contrôle qui compte : un A
-# record sans PTR laisse Satellite générer des URLs/certificats incohérents côté PXE.
-# Neutralisé sous simulate : test-satellite.invalid ne résout jamais, c'est voulu.
+# FQDN résolvable en direct ET en inverse ; alias résolu vers la MÊME adresse. Le PTR est
+# le contrôle qui compte : un A record sans PTR laisse Satellite générer des URLs et
+# certificats incohérents côté PXE (l'installer vérifie aussi le PTR : checks/dns.rb).
+# Résolution faite SUR LA CIBLE. Actif sous simulate : le harnais lance le conteneur avec
+# --hostname/--add-host (FQDN et alias de test), la vraie libc résout.
 - name: "Résolution directe (A record)"
   ansible.builtin.shell: >-
     set -o pipefail
@@ -12,7 +14,6 @@
   check_mode: false   # lecture DNS pure
   register: preflight_dns_a
   failed_when: false
-  when: not (simulate | bool)
 
 - name: "Le FQDN doit résoudre (A record)"
   ansible.builtin.assert:
@@ -21,7 +22,6 @@
       {{ satellite_fqdn }} ne résout pas (A record absent). Crée l'enregistrement A
       dans l'AD avant l'installation — Satellite en DNS unmanaged ne le fera pas.
     quiet: true
-  when: not (simulate | bool)
 
 - name: "Résolution inverse (PTR)"
   ansible.builtin.shell: >-
@@ -33,7 +33,6 @@
   check_mode: false   # lecture DNS pure
   register: preflight_dns_ptr
   failed_when: false
-  when: not (simulate | bool)
 
 - name: "Le PTR doit pointer vers le FQDN"
   ansible.builtin.assert:
@@ -43,4 +42,27 @@
       « {{ preflight_dns_ptr.stdout | default('néant') | trim }} », attendu
       « {{ satellite_fqdn }} ». Crée l'enregistrement PTR correspondant dans l'AD.
     quiet: true
-  when: not (simulate | bool)
+
+# L'alias est un nom SUPPLÉMENTAIRE (enregistrement A, éventuellement dans une autre zone) :
+# il doit résoudre vers l'adresse du serveur. Son PTR n'est pas contrôlé : l'inverse de
+# l'adresse reste le FQDN.
+- name: "Résolution de l'alias"
+  ansible.builtin.shell: >-
+    set -o pipefail
+    && getent ahostsv4 {{ satellite_alias | quote }} | awk 'NR==1 {print $1}'
+  args:
+    executable: /bin/bash
+  changed_when: false
+  check_mode: false   # lecture DNS pure
+  register: preflight_dns_alias
+  failed_when: false
+
+- name: "L'alias doit résoudre vers l'adresse du FQDN"
+  ansible.builtin.assert:
+    that: (preflight_dns_alias.stdout | trim) == (preflight_dns_a.stdout | trim)
+    fail_msg: >-
+      Alias {{ satellite_alias }} →
+      « {{ (preflight_dns_alias.stdout | trim) or 'ne résout pas' }} », attendu
+      {{ preflight_dns_a.stdout | trim }} (adresse de {{ satellite_fqdn }}). Corrige
+      l'enregistrement A de l'alias.
+    quiet: true

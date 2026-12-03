@@ -1,0 +1,150 @@
+---
+# Prérequis système de Satellite 6.19 sur la cible. Tous BLOQUANTS. Exercés sous simulate
+# (faits fournis par le harnais, commandes réelles du conteneur ou stubs transparents),
+# sauf la distribution RHEL (le conteneur est AlmaLinux).
+
+- name: "Système : RAM, CPU, swap, version et architecture"
+  ansible.builtin.assert:
+    that: _bad | length == 0
+    fail_msg: "Prérequis Satellite non satisfaits : {{ _bad | join(' ; ') }}."
+    quiet: true
+  vars:
+    _bad: >-
+      {%- set b = [] -%}
+      {%- if (ansible_memtotal_mb | int) < _preflight_min_memtotal_mb -%}
+      {%- set _ = b.append('RAM ' ~ ansible_memtotal_mb ~ ' Mio < ' ~ _preflight_min_memtotal_mb
+            ~ ' Mio (l’installer refuse sous 90 % de 20 Gio ; mémoire dynamique Hyper-V ?)') -%}
+      {%- endif -%}
+      {%- if (ansible_processor_vcpus | int) < _preflight_min_vcpus -%}
+      {%- set _ = b.append('CPU ' ~ ansible_processor_vcpus ~ ' < ' ~ _preflight_min_vcpus) -%}
+      {%- endif -%}
+      {%- if (ansible_swaptotal_mb | int) < _preflight_min_swap_mb -%}
+      {%- set _ = b.append('swap ' ~ ansible_swaptotal_mb ~ ' Mio < 4 Gio') -%}
+      {%- endif -%}
+      {%- if (ansible_distribution_major_version | string) != _preflight_os_major -%}
+      {%- set _ = b.append('RHEL ' ~ ansible_distribution_major_version ~ ' (attendu ' ~ _preflight_os_major ~ ')') -%}
+      {%- endif -%}
+      {%- if ansible_architecture != _preflight_arch -%}
+      {%- set _ = b.append('architecture ' ~ ansible_architecture ~ ' (attendu ' ~ _preflight_arch ~ ')') -%}
+      {%- endif -%}
+      {{ b }}
+
+- name: "Système : Red Hat Enterprise Linux"
+  ansible.builtin.assert:
+    that: ansible_distribution == 'RedHat'
+    fail_msg: "Distribution {{ ansible_distribution }} : Satellite exige RHEL."
+    quiet: true
+  when: not (simulate | bool)   # le conteneur de test est AlmaLinux
+
+# Point de montage portant chaque chemin = le plus long préfixe parmi ansible_mounts.
+- name: "Système : espace libre (agrégé par système de fichiers) et /tmp sans noexec"
+  ansible.builtin.assert:
+    that: _bad | length == 0
+    fail_msg: "Espace ou montages non conformes : {{ _bad | join(' ; ') }}."
+    quiet: true
+  vars:
+    _bad: >-
+      {%- set ns = namespace(rows=[]) -%}
+      {%- for p in (_preflight_free_space_gib.keys() | list) + ['/tmp'] -%}
+      {%- set best = namespace(m=none, l=-1) -%}
+      {%- for m in ansible_mounts | default([]) -%}
+      {%- if (p == m.mount or p.startswith(m.mount.rstrip('/') ~ '/')) and (m.mount | length) > best.l -%}
+      {%- set best.m = m -%}{%- set best.l = m.mount | length -%}
+      {%- endif -%}
+      {%- endfor -%}
+      {%- set ns.rows = ns.rows + [{'path': p, 'mount': best.m}] -%}
+      {%- endfor -%}
+      {%- set b = [] -%}
+      {%- for r in ns.rows if r.mount is none -%}
+      {%- set _ = b.append('aucun point de montage trouvé pour ' ~ r.path) -%}
+      {%- endfor -%}
+      {%- for g in ns.rows | rejectattr('mount', 'none') | rejectattr('path', 'equalto', '/tmp')
+            | groupby('mount.mount') -%}
+      {%- set need = g.list | map(attribute='path') | map('extract', _preflight_free_space_gib) | sum -%}
+      {%- set avail = (g.list[0].mount.size_available | int) / 1073741824 -%}
+      {%- if avail < need -%}
+      {%- set _ = b.append(g.grouper ~ ' : ' ~ ('%.1f' | format(avail)) ~ ' Gio libres < ' ~ need
+            ~ ' Gio requis (' ~ (g.list | map(attribute='path') | join(' + ')) ~ ')') -%}
+      {%- endif -%}
+      {%- endfor -%}
+      {%- for r in ns.rows if r.path == '/tmp' and r.mount is not none -%}
+      {%- if 'noexec' in (r.mount.options | default('')).split(',') -%}
+      {%- set _ = b.append('/tmp monté en noexec (' ~ r.mount.mount ~ ') : la doc exige exec') -%}
+      {%- endif -%}
+      {%- endfor -%}
+      {{ b }}
+
+# Nom d'hôte : `hostname` = `hostname -f` = satellite_fqdn, en minuscules, avec un point,
+# sans « _ » (mêmes règles que checks/hostname.rb de l'installer, qui ÉCHOUE sinon).
+- name: "Système : nom d'hôte"
+  ansible.builtin.command:
+    argv: "{{ item }}"
+  loop:
+    - [hostname]
+    - [hostname, -f]
+  environment: "{{ _preflight_env }}"
+  register: _preflight_hostname
+  changed_when: false
+  check_mode: false   # lecture seule
+
+- name: "Système : nom d'hôte en minuscules, égal à hostname -f et à satellite_fqdn"
+  ansible.builtin.assert:
+    that:
+      - _short == _long
+      - _long == satellite_fqdn
+      - _long == (_long | lower)
+      - "'.' in _long"
+      - "'_' not in _long"
+    fail_msg: >-
+      hostname = « {{ _short }} », hostname -f = « {{ _long }} », attendu les deux égaux à
+      « {{ satellite_fqdn }} », en minuscules, avec un point, sans « _ ». Corrige avec
+      `hostnamectl set-hostname {{ satellite_fqdn | lower }}` et /etc/hosts.
+    quiet: true
+  vars:
+    _short: "{{ _preflight_hostname.results[0].stdout | trim }}"
+    _long: "{{ _preflight_hostname.results[1].stdout | trim }}"
+
+# Encodage : l'installer vérifie la locale de SON processus (checks/encoding.rb). On
+# l'exécute ici dans le même contexte qu'il aura (connexion et environnement Ansible).
+- name: "Système : encodage de la locale"
+  ansible.builtin.command:
+    argv: [locale, charmap]
+  environment: "{{ _preflight_env }}"
+  register: _preflight_charmap
+  changed_when: false
+  check_mode: false   # lecture seule
+
+- name: "Système : locale UTF-8"
+  ansible.builtin.assert:
+    that: (_preflight_charmap.stdout | trim) == 'UTF-8'
+    fail_msg: >-
+      Encodage « {{ _preflight_charmap.stdout | trim }} » dans la session Ansible : l'installer
+      refuse tout sauf UTF-8. Vérifie `localectl status` sur la cible (doc : en_US.utf-8) et
+      la variable LANG transmise par SSH depuis le seed.
+    quiet: true
+
+# Comptes système Satellite : ne doivent PAS être fournis par SSSD (AD). rc 0 = trouvé.
+- name: "Système : comptes Satellite fournis par SSSD ?"
+  ansible.builtin.command:
+    argv: [getent, -s, sss, "{{ item.0 }}", "{{ item.1 }}"]
+  loop: "{{ ['passwd', 'group'] | product(_preflight_satellite_accounts) | list }}"
+  loop_control:
+    label: "{{ item.0 }}/{{ item.1 }}"
+  environment: "{{ _preflight_env }}"
+  register: _preflight_sss
+  changed_when: false
+  check_mode: false   # lecture seule
+  failed_when: _preflight_sss.rc not in [0, 2]
+
+- name: "Système : aucun compte Satellite fourni par SSSD"
+  ansible.builtin.assert:
+    that: _found | length == 0
+    fail_msg: >-
+      Comptes fournis par SSSD/AD : {{ _found | join(', ') }}. La doc Satellite exige que
+      ces comptes système soient locaux (créés par les paquets) : retire-les de l'annuaire
+      ou de la portée SSSD avant l'installation.
+    quiet: true
+  vars:
+    _found: >-
+      {{ _preflight_sss.results | selectattr('rc', 'equalto', 0)
+         | map(attribute='item') | map('join', '/') | list }}

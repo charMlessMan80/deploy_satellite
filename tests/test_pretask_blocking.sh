@@ -21,6 +21,8 @@ SENTINEL="/tmp/deploy_marker_ran"
 
 # Le preflight lit le mot de passe du PFX dans HPAM : faux serveur requis.
 source tests/lib/fake_hpam.sh
+source tests/lib/vm.sh
+trust_test_root >/dev/null
 PROBE="$(mktemp /tmp/blocking_probe.XXXXXX.yml)"
 trap 'stop_fake_hpam; rm -f "${PROBE}" "${SENTINEL}"' EXIT
 start_fake_hpam
@@ -41,7 +43,7 @@ fails=0
 
 # 1) preflight ÉCHOUE (placeholder <<X>> injecté) -> le marqueur NE DOIT PAS tourner
 rm -f "${SENTINEL}"
-ansible-playbook "${PROBE}" -i "${CONTAINER}" -e ansible_connection=local \
+ansible-playbook "${PROBE}" -e "${VM_FACTS}" -i "${CONTAINER}" -e ansible_connection=local \
   -e "satellite_initial_organization=<<X>>" >/dev/null 2>&1
 rc=$?
 if [[ ${rc} -ne 0 && ! -e "${SENTINEL}" ]]; then
@@ -53,7 +55,7 @@ fi
 
 # 2) contrôle positif : preflight PASSE -> le marqueur tourne (sinon le test ne prouve rien)
 rm -f "${SENTINEL}"
-ansible-playbook "${PROBE}" -i "${CONTAINER}" -e ansible_connection=local >/dev/null 2>&1
+ansible-playbook "${PROBE}" -e "${VM_FACTS}" -i "${CONTAINER}" -e ansible_connection=local >/dev/null 2>&1
 rc=$?
 if [[ ${rc} -eq 0 && -e "${SENTINEL}" ]]; then
   echo "OK  : preflight OK -> le marqueur tourne (le test est significatif)"

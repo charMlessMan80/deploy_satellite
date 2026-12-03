@@ -34,7 +34,10 @@ sautés. Le tableau dit explicitement ce qui est couvert.
 | `check_cwd` (racine)    | oui (happy path) | non¹ | ¹ Le mauvais CWD casse avant le rôle (« rôle introuvable ») ; l'assertion couvre les cas où le rôle est trouvé mais le CWD faux. |
 | `guard_simulate`        | oui (happy path) | oui (`simulate=true` sur `prod.yml`) | — |
 | `check_seed`            | non | non | Sauté sous `simulate`. Dépend du `hostname -f` réel du seed, non représentable hors infra. |
-| `check_dns` (A + PTR)   | non | non | Sauté sous `simulate`. Nécessite le DNS de l'AD, absent du poste de dev. |
+| `check_site_vars`       | oui | oui (alias, org, emplacement, URL HPAM, seed vides) | — |
+| `check_system`          | oui | oui (RAM, CPU, swap, RHEL 8, aarch64, /var/log, cumul sur /, /tmp noexec, aucun montage, hostname court, majuscules, locale, compte SSSD) | Distribution RHEL (conteneur AlmaLinux) ; vrais faits de la VM ; **mémoire dynamique Hyper-V : non détectable, contrôle manuel**. |
+| `check_dns` (A + PTR + alias) | oui (résolution réelle : `--hostname`/`--add-host`) | oui (alias non résolu, alias ailleurs, PTR ≠ FQDN) | DNS de l'AD : sur la VM. |
+| racine du PFX ancre active de la cible | oui | oui (racine retirée du magasin) | — |
 | `check_certificate` (PFX) | oui (moderne ; ancien format signalé) | oui (FQDN absent, alias absent, sans racine, clé non appariée, non PKCS#12, mauvais mot de passe, secret introuvable, alias = FQDN, alias vide, PFX 0644, répertoire 0755, autre propriétaire, PFX absent) | Vrai PFX de la PKI et vrai HPAM : sur le seed. |
 | `check_pristine`        | oui (absence ; `satellite-answers.yaml` seul accepté) | oui (`.installed` ; `last_scenario.yaml` lien pendant) | Les marqueurs viennent du code amont : à confirmer sur la VM. |
 | `check_mounts`          | non | non | Sauté sous `simulate`. XFS/LVM dédiés non représentables dans le conteneur. |

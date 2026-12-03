@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# STUB « transparent » de hostname, locale et getent, appelé via des liens symboliques,
+# UNIQUEMENT sous simulate (PATH préfixé) par les contrôles système du preflight. Par
+# défaut il exécute la VRAIE commande (PATH sans le répertoire des stubs) : le harnais
+# teste ainsi le cas réel du conteneur. Un fichier de contrôle voisin force une réponse
+# pour exercer les cas négatifs :
+#   .hostname_short   sortie de `hostname` (sans option)
+#   .hostname_fqdn    sortie de `hostname -f`
+#   .locale_charmap   sortie de `locale charmap`
+#   .getent_sss       noms (un par ligne) que `getent -s sss passwd|group NOM` « trouve »
+here="$(cd "$(dirname "$0")" && pwd)"
+cmd="$(basename "$0")"
+case "${cmd}" in
+  hostname) [[ $# -eq 0 && -f "${here}/.hostname_short" ]] && { cat "${here}/.hostname_short"; exit 0; }
+            [[ "$*" == "-f" && -f "${here}/.hostname_fqdn" ]] && { cat "${here}/.hostname_fqdn"; exit 0; } ;;
+  locale)   [[ "$*" == "charmap" && -f "${here}/.locale_charmap" ]] && { cat "${here}/.locale_charmap"; exit 0; } ;;
+  getent)   if [[ "${1:-}" == "-s" && "${2:-}" == "sss" && -f "${here}/.getent_sss" ]] \
+                 && grep -qx "${4:-}" "${here}/.getent_sss"; then
+              echo "${4}:*:12345:12345::/home/${4}:/bin/bash"; exit 0
+            fi ;;
+esac
+# Vraie commande : PATH privé de TOUTE entrée qui désigne ce répertoire (le PATH injecté
+# contient « …/inventory/../stubs », non canonique : on compare les chemins résolus,
+# sinon le stub s'appellerait lui-même en boucle).
+newpath=""
+IFS=: read -ra parts <<<"${PATH}"
+for p in "${parts[@]}"; do
+  [[ "$(cd "${p}" 2>/dev/null && pwd)" == "${here}" ]] && continue
+  newpath+="${newpath:+:}${p}"
+done
+PATH="${newpath}" exec "${cmd}" "$@"

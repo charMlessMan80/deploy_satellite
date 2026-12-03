@@ -145,3 +145,43 @@
       PFX conforme : SAN {{ _pfx_san | join(', ') }}, clé appariée, chaîne vérifiée,
       valable jusqu'au {{ _pfx_info.NOT_AFTER }} ({{ _pfx_info.FORMAT }}).
     quiet: true
+
+# La racine de la chaîne du PFX doit être une ancre ACTIVE du magasin de confiance de la
+# CIBLE (sinon LDAPS, les clients et l'API locale ne valideront pas la chaîne). Racine
+# lue sur le seed (publique), vérifiée sur la cible contre le magasin EXTRAIT : un
+# certificat auto-signé ne s'y vérifie que s'il y est présent et non révoqué.
+- name: "Certificat : racine de la chaîne (publique)"
+  ansible.builtin.command:
+    argv:
+      - bash
+      - "{{ role_path }}/../certificates/files/pfx_tool.sh"
+      - root
+      - "{{ satellite_pfx_path }}"
+    stdin: "{{ _satellite_pfx_password }}"
+  delegate_to: localhost
+  become: false
+  changed_when: false
+  check_mode: false   # lecture seule
+  no_log: true   # l'invocation contient stdin (mot de passe) ; la sortie est publique
+  register: _preflight_pfx_root
+
+- name: "Certificat : racine présente et active dans le magasin de confiance de la cible"
+  ansible.builtin.command:
+    argv: [openssl, verify, -CAfile, "{{ _preflight_ca_bundle }}", /dev/stdin]
+    stdin: "{{ _preflight_pfx_root.stdout }}"
+  register: _preflight_root_trust
+  changed_when: false
+  check_mode: false   # lecture seule
+  failed_when: false
+
+- name: "Certificat : la racine doit être une ancre active de la cible"
+  ansible.builtin.assert:
+    that: _preflight_root_trust.rc == 0
+    fail_msg: >-
+      La racine de la chaîne du PFX (« {{ _pfx_root_cn }} ») n'est pas une ancre active du
+      magasin de confiance de {{ satellite_fqdn }} ({{ _preflight_ca_bundle }}) :
+      {{ _preflight_root_trust.stdout | default('') | trim }} {{ _preflight_root_trust.stderr | default('') | trim }}.
+      Installe-la dans /etc/pki/ca-trust/source/anchors/ puis `update-ca-trust`.
+    success_msg: "Racine « {{ _pfx_root_cn }} » active dans le magasin de confiance de la cible."
+  vars:
+    _pfx_root_cn: "{{ _pfx_info.ROOT_CN | default('?') }}"

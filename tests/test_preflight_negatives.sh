@@ -25,10 +25,14 @@ fi
 
 # Le preflight lit le mot de passe du PFX dans HPAM : faux serveur requis.
 source tests/lib/fake_hpam.sh
+source tests/lib/vm.sh
+trust_test_root >/dev/null
 PROBE="$(mktemp /tmp/preflight_probe.XXXXXX.yml)"
 FAKE_SCEN="$(mktemp -d /tmp/satellite-scenarios.XXXXXX)"
 PERM="$(mktemp -d /tmp/pfx-perm.XXXXXX)"   # copies du PFX aux droits volontairement faux
-trap 'stop_fake_hpam; rm -f "${PROBE}"; rm -rf "${FAKE_SCEN}" "${PERM}"' EXIT
+STUBCTL=(.hostname_short .hostname_fqdn .locale_charmap .getent_sss)
+clear_stubs() { local f; for f in "${STUBCTL[@]}"; do rm -f "tests/stubs/${f}"; done; }
+trap 'stop_fake_hpam; clear_stubs; rm -f "${PROBE}"; rm -rf "${FAKE_SCEN}" "${PERM}"' EXIT
 start_fake_hpam
 
 # Probe minimal : exécute le rôle sans become ni facts (les contrôles couvrables n'en
@@ -46,7 +50,7 @@ fails=0
 assert_fail() {  # desc  motif  -- <args ansible-playbook>
   local desc="$1" pat="$2"; shift 2
   local out rc
-  out="$(ansible-playbook "${PROBE}" "$@" 2>&1)"; rc=$?
+  out="$(ansible-playbook "${PROBE}" -e "${VM_FACTS}" "$@" 2>&1)"; rc=$?
   if [[ ${rc} -ne 0 ]] && grep -qF "${pat}" <<<"${out}"; then
     echo "OK  (échec attendu) : ${desc}"
   else
@@ -58,7 +62,7 @@ assert_fail() {  # desc  motif  -- <args ansible-playbook>
 assert_pass() {  # desc  -- <args ansible-playbook>
   local desc="$1"; shift 1
   local out rc
-  out="$(ansible-playbook "${PROBE}" "$@" 2>&1)"; rc=$?
+  out="$(ansible-playbook "${PROBE}" -e "${VM_FACTS}" "$@" 2>&1)"; rc=$?
   if [[ ${rc} -eq 0 ]]; then
     echo "OK  (succès attendu) : ${desc}"
   else
@@ -140,7 +144,7 @@ assert_fail "check_certificate : PFX absent" "attendu fichier régulier de" \
   -i "${CONTAINER}" -e ansible_connection=local -e satellite_pfx_path="${PERM}/absent/server.pfx"
 
 # d-ter) PFX à l'ancien format : accepté, mais SIGNALÉ
-out="$(ansible-playbook "${PROBE}" -i "${CONTAINER}" -e ansible_connection=local \
+out="$(ansible-playbook "${PROBE}" -e "${VM_FACTS}" -i "${CONTAINER}" -e ansible_connection=local \
   -e satellite_pfx_path="${CERTS}/test/server-legacy.pfx" 2>&1)"; rc=$?
 if [[ ${rc} -eq 0 ]] && grep -qF "ANCIEN format" <<<"${out}"; then
   echo "OK  (succès attendu) : PFX ancien format accepté et signalé (-legacy)"
@@ -149,7 +153,7 @@ else
 fi
 
 # d-quater) aucun secret dans la sortie, même en -vvv
-out="$(ansible-playbook "${PROBE}" -i "${CONTAINER}" -e ansible_connection=local -vvv 2>&1)"
+out="$(ansible-playbook "${PROBE}" -e "${VM_FACTS}" -i "${CONTAINER}" -e ansible_connection=local -vvv 2>&1)"
 if grep -qE 'test-pfx-password|BEGIN PRIVATE KEY' <<<"${out}"; then
   echo "KO  : mot de passe du PFX ou clé privée dans la sortie -vvv" >&2; fails=$((fails + 1))
 else
@@ -165,14 +169,14 @@ assert_fail "check_site_vars refuse un emplacement vide (espaces seuls)" \
   -i "${CONTAINER}" -e ansible_connection=local -e '{"satellite_initial_location": "   "}'
 
 # f) libellé définitif affiché, dérivé comme Katello (suites hors [A-Za-z0-9_-] -> « _ »)
-out="$(ansible-playbook "${PROBE}" -i "${CONTAINER}" -e ansible_connection=local \
+out="$(ansible-playbook "${PROBE}" -e "${VM_FACTS}" -i "${CONTAINER}" -e ansible_connection=local \
   -e '{"satellite_initial_organization": "AB C/D--e"}' 2>&1)"
 if grep -qF "Libellé dérivé : « AB_C_D--e »" <<<"${out}"; then
   echo "OK  : libellé dérivé affiché (AB C/D--e -> AB_C_D--e)"
 else
   echo "KO  : libellé dérivé absent ou faux" >&2; grep -F "Libellé" <<<"${out}" >&2; fails=$((fails + 1))
 fi
-out="$(ansible-playbook "${PROBE}" -i "${CONTAINER}" -e ansible_connection=local \
+out="$(ansible-playbook "${PROBE}" -e "${VM_FACTS}" -i "${CONTAINER}" -e ansible_connection=local \
   -e '{"satellite_initial_organization": "Société"}' 2>&1)"
 if grep -qF "UUID aléatoire" <<<"${out}"; then
   echo "OK  : nom non ASCII -> libellé annoncé comme UUID aléatoire"
@@ -187,6 +191,57 @@ assert_fail "check_site_vars refuse l'URL HPAM vide de l'environnement" \
 assert_fail "check_site_vars refuse un seed attendu vide" \
   "« expected_seed » est vide" \
   -i "${CONTAINER}" -e ansible_connection=local -e "expected_seed=''"
+
+# h) Prérequis système (check_system) — faits d'une VM conforme surchargés un par un.
+sys_case() {  # desc  motif  [args]
+  local desc="$1" pat="$2"; shift 2
+  assert_fail "check_system : ${desc}" "${pat}" -i "${CONTAINER}" -e ansible_connection=local "$@"
+}
+sys_case "RAM sous 90 % de 20 Gio (18 000 Mio)" "RAM 18000 Mio < 18432 Mio" -e ansible_memtotal_mb=18000
+sys_case "2 CPU" "CPU 2 < 4" -e ansible_processor_vcpus=2
+sys_case "swap 2 Gio" "swap 2048 Mio < 4 Gio" -e ansible_swaptotal_mb=2048
+sys_case "RHEL 8" "RHEL 8 (attendu 9)" -e ansible_distribution_major_version=8
+sys_case "aarch64" "architecture aarch64" -e ansible_architecture=aarch64
+G=1073741824
+mounts() {  # dispo_racine_gio  dispo_var_gio  options_tmp
+  python3 -c "import json,sys; G=${G}; print(json.dumps({'ansible_mounts': [
+    {'mount': '/', 'options': 'rw', 'size_total': 60*G, 'size_available': float(sys.argv[1])*G},
+    {'mount': '/var', 'options': 'rw', 'size_total': 20*G, 'size_available': float(sys.argv[2])*G},
+    {'mount': '/tmp', 'options': sys.argv[3], 'size_total': 5*G, 'size_available': 4*G}]}))" "$@"
+}
+sys_case "/var/log : 5 Gio libres sur /var" "/var : 5.0 Gio libres < 10 Gio requis (/var/log)" -e "$(mounts 40 5 rw)"
+sys_case "cumul sur / : /usr + /opt/puppetlabs (10,5) > 10,2 Gio" "/ : 10.2 Gio libres < 10.5 Gio requis (/usr + /opt/puppetlabs)" \
+  -e "$(mounts 10.2 15 rw)"
+sys_case "/tmp en noexec" "/tmp monté en noexec" -e "$(mounts 40 15 rw,nosuid,nodev,noexec)"
+sys_case "aucun montage connu" "aucun point de montage trouvé pour /usr" -e '{"ansible_mounts": []}'
+echo "test-satellite" > tests/stubs/.hostname_short
+sys_case "hostname court ≠ hostname -f" "hostname = « test-satellite », hostname -f = « test-satellite.invalid »"
+echo "TEST-SATELLITE.invalid" > tests/stubs/.hostname_short; echo "TEST-SATELLITE.invalid" > tests/stubs/.hostname_fqdn
+sys_case "nom d'hôte en majuscules" "en minuscules" -e satellite_fqdn=TEST-SATELLITE.invalid
+clear_stubs
+echo "ANSI_X3.4-1968" > tests/stubs/.locale_charmap
+sys_case "locale non UTF-8" "Encodage « ANSI_X3.4-1968 »"
+clear_stubs
+printf 'postgres\nfoo\n' > tests/stubs/.getent_sss
+sys_case "compte postgres fourni par SSSD" "Comptes fournis par SSSD/AD : passwd/postgres, group/postgres"
+clear_stubs
+
+# i) DNS (réel : --hostname/--add-host du conteneur)
+assert_fail "check_dns : alias qui ne résout pas" "ne résout pas" \
+  -i "${CONTAINER}" -e ansible_connection=local -e satellite_alias=nowhere-alias.invalid
+assert_fail "check_dns : alias vers une autre adresse" "→ « 10.99.0.99 », attendu 10.99.0.10" \
+  -i "${CONTAINER}" -e ansible_connection=local -e satellite_alias=elsewhere-alias.invalid
+echo "alias-satellite.invalid" > tests/stubs/.hostname_short; echo "alias-satellite.invalid" > tests/stubs/.hostname_fqdn
+assert_fail "check_dns : PTR qui ne revient pas sur le FQDN" "attendu « alias-satellite.invalid »" \
+  -i "${CONTAINER}" -e ansible_connection=local -e satellite_fqdn=alias-satellite.invalid \
+  -e satellite_alias=test-satellite.invalid
+clear_stubs
+
+# j) Racine du PFX absente du magasin de confiance de la cible
+untrust_test_root >/dev/null
+assert_fail "check_certificate : racine absente du magasin de la cible" "n'est pas une ancre active" \
+  -i "${CONTAINER}" -e ansible_connection=local
+trust_test_root >/dev/null
 
 # Référence : en simulate, tout ce qui est couvrable passe
 assert_pass "preflight passe en simulate (happy path)" \

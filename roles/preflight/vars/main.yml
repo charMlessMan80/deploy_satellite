@@ -1,0 +1,46 @@
+---
+# Seuils des prérequis Satellite 6.19. En vars de RÔLE (pas en defaults) : un group_vars ne
+# peut pas les abaisser. Seule la ligne de commande (-e) le pourrait, ce qu'aucun inventaire
+# ne fait. Sources : doc 6.19 (source AsciiDoc, « System requirements » / « Storage
+# requirements ») et le hook de l'installer pre_commit/13-tuning.rb.
+
+# RAM : l'installer REFUSE sous 90 % de 20 Gio (crashkernel) : 0,9 × 20 × 1024 = 18 432 Mio.
+# 20 Go est exactement le minimum : la mémoire dynamique Hyper-V doit être désactivée
+# (non détectable de façon fiable depuis l'invité : contrôle manuel, docs/FIRST-DEPLOY.md).
+_preflight_min_memtotal_mb: 18432
+# CPU : 4 cœurs logiques (l'installer compte processors.count).
+_preflight_min_vcpus: 4
+# Swap : « 4 GB … or higher ». Tolérance d'une page et des en-têtes : un swap de 4 Gio
+# apparaît à ~4095 Mio dans /proc/meminfo.
+_preflight_min_swap_mb: 4064
+_preflight_os_major: "9"
+_preflight_arch: x86_64
+
+# Espace LIBRE requis (Gio) par chemin, AGRÉGÉ par système de fichiers (si /usr et /var/log
+# sont sur /, il faut la somme sur /). /usr : installation ; /var/log : exécution ;
+# /opt/puppetlabs : installation.
+_preflight_free_space_gib:
+  /usr: 10
+  /var/log: 10
+  /opt/puppetlabs: 0.5
+
+# Comptes système que les paquets Satellite créent : la doc exige qu'ils ne viennent PAS
+# d'un fournisseur d'identité externe (ici SSSD/AD).
+_preflight_satellite_accounts:
+  - apache
+  - foreman
+  - foreman-proxy
+  - postgres
+  - pulp
+  - puppet
+  - redis
+  - tomcat
+
+# Magasin de confiance EXTRAIT (update-ca-trust) : n'y figurent que les ancres ACTIVES.
+_preflight_ca_bundle: /etc/pki/tls/certs/ca-bundle.crt
+
+# Sous simulate, PATH préfixé par les stubs « transparents » (hostname, locale, getent) :
+# vraie commande par défaut, réponse forcée pour les cas négatifs.
+_preflight_env: >-
+  {{ {'PATH': stubs_dir ~ ':' ~ (ansible_env.PATH | default('/usr/bin:/usr/sbin:/bin:/sbin'))}
+     if (simulate | bool) else {} }}
