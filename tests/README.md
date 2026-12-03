@@ -142,6 +142,14 @@ second mécanisme statique ne ferait que diverger.
 |---|---|
 | Pas de bloc de clé privée PEM, pas de `password`/`key`/`token` en clair dans inventory/, roles/, playbooks/, racine | Rien sur l'historique Git ; rien sur un fichier hors scope |
 
+**`test_history_clean.sh`** — aucune valeur réelle du site dans l'arbre suivi **ni dans tout
+l'historique** (`git log -p --all` : contenus, messages, branches, tags). Les motifs sont lus
+dans `tests/forbidden_patterns.local`, **ignoré par git** (publier la liste publierait les
+valeurs) ; un motif par ligne, chaîne fixe, insensible à la casse. Le test n'affiche que des
+noms de fichiers et des identifiants de commits, jamais une valeur. Auto-contrôle : il doit
+retrouver un motif connu, sinon il échoue. **Sans le fichier, il affiche un AVERTISSEMENT et
+n'a rien contrôlé** (clone neuf, CI) : ce vert-là ne prouve rien.
+
 La vraie protection reste le `.gitignore` (`vault.yml`, `tests/certs/`) + la discipline du
 vault. `tests/` est exclu du scan (fausses valeurs par conception). Ce test attrape le secret
 collé par accident, pas l'attaquant — la ligne verte ne doit pas endormir la vigilance.

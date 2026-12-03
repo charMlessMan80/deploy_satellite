@@ -1,3 +1,7 @@
+# Motifs interdits (valeurs réelles du site) lus par tests/test_history_clean.sh. La liste
+# elle-même contient ces valeurs : elle ne doit JAMAIS être publiée.
+tests/forbidden_patterns.local
+
 # Secrets — le vault n'est jamais commis, seul vault.yml.example l'est (commun + per-env)
 inventory/group_vars/*/vault.yml
 

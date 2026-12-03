@@ -31,9 +31,10 @@ FROM quay.io/almalinuxorg/almalinux:9
 # openssl     : génération des certificats/PFX de test, lecture CN/SAN.
 # iproute     : `ss` (post_checks).
 # python3-gssapi : requis par uri/use_gssapi (rôle hpam_read), comme sur le seed.
+# git : contrôle de l'historique (tests/test_history_clean.sh).
 # procps-ng, hostname, findutils, diffutils : utilitaires appelés par les suites.
 RUN dnf -y install --nodocs ansible-core python3 python3-gssapi openssl iproute procps-ng \
-      hostname findutils diffutils \
+      hostname findutils diffutils git-core \
     && dnf clean all
 
 RUN ansible --version | head -1 | grep -q 'core 2\.14\.' \
