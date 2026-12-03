@@ -67,6 +67,35 @@ out="$(play)"; rc=$?
 [[ ${rc} -eq 0 && "$(stat -c '%a' "${DEST}/server.key")" == "600" ]] && ok "droits dégradés (0644) remis en 0600" \
   || ko "droits dégradés non corrigés"
 
+# ---- 3-bis. fichiers pré-existants d'un AUTRE propriétaire, droits ouverts -> root 0600 ----
+#      (ce que l'ancien verrou certs_owner/certs_group protégeait : une clé non-root sur la cible)
+chown nobody:nobody "${DEST}/server.key" "${DEST}/ca-bundle.crt"; chmod 0644 "${DEST}/server.key"
+chown nobody "${DEST}"; chmod 0755 "${DEST}"
+out="$(play)"; rc=$?
+if [[ ${rc} -eq 0 && "$(stat -c '%U:%G %a' "${DEST}/server.key")" == "root:root 600" \
+      && "$(stat -c '%U:%G %a' "${DEST}/ca-bundle.crt")" == "root:root 600" \
+      && "$(stat -c '%U %a' "${DEST}")" == "root 700" ]]; then
+  ok "clé/chaîne d'un autre propriétaire + répertoire ouvert -> remis root 0600 / 0700"
+else ko "propriétaire étranger non corrigé — rc=${rc}"; fi
+grep -qF "Clé, certificat, chaîne et PFX en 0600 root" <<<"${out}" \
+  && ok "contrôle bloquant de l'état final exécuté" || ko "contrôle de l'état final absent"
+
+# ---- 3-quater. le contrôle de l'état final ÉCHOUE réellement sur des droits faux ----
+VPROBE="$(mktemp /tmp/verify_probe.XXXXXX.yml)"
+printf '%s\n' '- hosts: satellite_test' '  gather_facts: false' '  become: false' '  tasks:' \
+  '    - ansible.builtin.include_role:' '        name: certificates' '        tasks_from: verify_perms' > "${VPROBE}"
+chown nobody "${DEST}/server.key"
+out="$(ansible-playbook "${VPROBE}" -i "${CONTAINER}" 2>&1)"; rc=$?
+chown root "${DEST}/server.key"; rm -f "${VPROBE}"
+if [[ ${rc} -ne 0 ]] && grep -qF "server.key (nobody:root 0600, attendu root:root 0600)" <<<"${out}"; then
+  ok "(échec attendu) clé appartenant à nobody -> contrôle final bloquant, cause nommée"
+else ko "contrôle final non bloquant sur une clé non-root — rc=${rc}"; fi
+
+# ---- 3-ter. garde statique : aucun owner/group paramétrable ne réapparaît dans le rôle ----
+if grep -nE '^\s*(owner|group):\s*["'"'"']?\{\{' roles/certificates/tasks/*.yml; then
+  ko "owner/group paramétrable dans roles/certificates : surface de surcharge réintroduite"
+else ok "owner/group écrits en dur (root) dans roles/certificates"; fi
+
 # ---- 4. PFX à l'ancien format : extrait, signalé ----
 out="$(play -e satellite_pfx_path="${CERTS}/test/server-legacy.pfx")"; rc=$?
 if [[ ${rc} -eq 0 ]] && grep -qF "ANCIEN format" <<<"${out}"; then ok "PFX ancien format extrait et signalé (-legacy)"

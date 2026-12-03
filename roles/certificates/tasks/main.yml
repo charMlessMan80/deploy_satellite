@@ -96,3 +96,8 @@
     - server.key
     - server.crt
     - ca-bundle.crt
+
+# CONTRÔLE BLOQUANT de l'état final (fichier séparé : jouable seul par le harnais pour
+# prouver qu'il échoue sur des droits faux).
+- name: "Vérification bloquante des droits sur la cible"
+  ansible.builtin.import_tasks: verify_perms.yml

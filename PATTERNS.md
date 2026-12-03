@@ -83,7 +83,13 @@ ils plantent à la **première référence**, qui doit donc venir après le verr
 | Rôle | Verrou | En 1ʳᵉ tâche |
 |---|---|---|
 | `preflight` | `check_cwd` + `guard_simulate` | oui |
-| `certificates` | — (aucune var de commodité ; `certs_owner`/`certs_group` supprimées : les tests tournent en root dans le conteneur) | s.o. |
+| `certificates` | — (aucune var de commodité) | s.o. |
+
+`certs_owner`/`certs_group` (verrou qui interdisait une clé privée non-root sur un hôte réel)
+ont été **supprimées avec leur surface** : `owner: root` est écrit en dur, une garde statique
+(`tests/test_certificates.sh`) échoue si un owner/group paramétrable réapparaît, et l'état final
+sur la cible est **contrôlé en bloquant** (`roles/certificates/tasks/verify_perms.yml` : clé,
+certificat, chaîne, PFX en 0600 root, répertoire 0700 root), avec son cas négatif.
 | `subscription` | `manage_os_updates` | oui |
 | `satellite_installer` | `satellite_package_install` | oui |
 

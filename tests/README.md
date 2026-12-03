@@ -47,7 +47,9 @@ sautés. Le tableau dit explicitement ce qui est couvert.
 | Tâche | Testé positif | Testé négatif | Non couvert — pourquoi |
 |---|:---:|:---:|---|
 | extraction sur la cible : clé PKCS#8 non chiffrée, certificat, chaîne intermédiaire + racine | oui | — | — |
-| fichiers 0600 root, répertoire 0700 ; droits dégradés corrigés | oui | — | — |
+| fichiers 0600 root, répertoire 0700 ; droits dégradés et propriétaire étranger corrigés | oui | — | — |
+| contrôle bloquant de l'état final (`verify_perms.yml`) | oui | oui (clé appartenant à `nobody` → échec, cause nommée) | — |
+| garde statique : aucun `owner`/`group` paramétrable dans le rôle | oui | — | — |
 | idempotence (second passage `changed=0`) | oui | — | — |
 | PFX à l'ancien format (`-legacy`) extrait et signalé | oui | — | `-legacy` sur la vraie cible RHEL 9 : à vérifier sur la VM. |
 | mauvais mot de passe ; clé non appariée (rien n'est écrit) | — | oui | — |

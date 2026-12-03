@@ -1,0 +1,39 @@
+---
+# CONTRÔLE BLOQUANT du résultat sur la cible. Remplace l'ancien verrou certs_owner/
+# certs_group : celui-ci interdisait qu'une SURCHARGE rende la clé privée non-root ; les
+# variables ont disparu (owner/group écrits en dur, garde statique dans
+# tests/test_certificates.sh). On vérifie en plus l'état FINAL, quelle que soit la façon
+# dont on y est arrivé. Le contrôle du preflight (PFX du seed : compte courant, 0600,
+# répertoire 0700) porte sur le nœud de contrôle et ne couvre PAS la cible.
+- name: "État des fichiers de certificats sur la cible"
+  ansible.builtin.stat:
+    path: "{{ certs_dest_dir }}/{{ item }}"
+  loop:
+    - server.key
+    - server.crt
+    - ca-bundle.crt
+    - server.pfx
+    - ""
+  loop_control:
+    label: "{{ item | default('.', true) }}"
+  register: _certs_final
+
+- name: "Clé, certificat, chaîne et PFX en 0600 root ; répertoire en 0700 root"
+  ansible.builtin.assert:
+    that: _bad | length == 0
+    fail_msg: >-
+      Droits non conformes sur la cible : {{ _bad | join(' ; ') }}. Une clé privée doit
+      appartenir à root, en 0600, dans un répertoire 0700.
+    quiet: true
+  vars:
+    _bad: >-
+      {%- set b = [] -%}
+      {%- for r in _certs_final.results -%}
+      {%- set want = '0700' if r.item == '' else '0600' -%}
+      {%- if not r.stat.exists or r.stat.pw_name != 'root'
+            or r.stat.gr_name != 'root' or r.stat.mode != want -%}
+      {%- set _ = b.append((r.item or '.') ~ ' (' ~ (r.stat.pw_name | default('absent')) ~ ':'
+            ~ (r.stat.gr_name | default('-')) ~ ' ' ~ (r.stat.mode | default('-')) ~ ', attendu root:root ' ~ want ~ ')') -%}
+      {%- endif -%}
+      {%- endfor -%}
+      {{ b }}
