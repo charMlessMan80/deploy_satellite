@@ -40,7 +40,9 @@
       « ok » ({{ api_status.json | default('néant') }}). Le Satellite répond sans être sain :
       on NE déclare PAS l'installation réussie.
     quiet: true
-  # À VÉRIFIER : champ exact renvoyé par /api/status en 6.19 (result/status/version…).
+  # À VÉRIFIER sur la VM : champ exact renvoyé par /api/status en 6.19. Code amont Foreman
+  # 3.18 (app/views/api/v2/home/status.json.rabl) : {"result": "ok", "status": 200,
+  # "version": …, "api_version": 2} — conforme à cette assertion, non vérifié sur Satellite.
   when: not (simulate | bool)
 
 - name: "Ports TCP attendus en écoute"

@@ -115,7 +115,7 @@ sautés. Le tableau dit explicitement ce qui est couvert.
 | `satellite-maintain health check` (bloquant) | oui (rc=0) | oui (stub rc=1 → arrêt) | — |
 | `satellite-maintain service status` (bloquant) | oui (rc=0) | oui (stub rc=1 → arrêt) | — |
 | `/api/status` sain (pas juste 200) | non | — | **Non couvert** : exige un Satellite répondant en HTTPS. Sauté sous `simulate`. |
-| ports en écoute (443/8000/8883 tcp, 69 udp) | non | — | **Non couvert** : exige les services réels à l'écoute. Sauté sous `simulate`. |
+| ports en écoute (443/8000/8883 tcp, 69 udp) | non | — | **Non couvert** : exige les services réels à l'écoute. Sauté sous `simulate`. **MQTT 8883 probablement faux** (doc et code amont : 1883) — à trancher sur la VM. |
 
 ### Rôle `os_prep`
 

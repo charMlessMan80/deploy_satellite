@@ -7,6 +7,11 @@ post_checks_api_url: "https://{{ satellite_fqdn }}/api/status"
 post_checks_ports_tcp:
   - 443     # HTTPS — UI et API
   - 8000    # HTTP — templates de provisioning / HTTPBoot
+  # À VÉRIFIER sur la VM de qualification (NON MODIFIÉ sans cette preuve) : la doc 6.19
+  # (source AsciiDoc, ports entrants) liste 1883 pour MQTT (pull REX) et le module amont
+  # puppet-foreman_proxy (remote_execution/mosquitto.pp) écoute par défaut sur 1883. 8883
+  # est donc probablement FAUX : `ss -tlnp | grep mosquitto` tranchera. Si 1883 se confirme,
+  # remplacer ici (ce contrôle, bloquant, échouerait sinon APRÈS l'installation).
   - 8883    # MQTT over TLS — remote execution en mode pull-mqtt
 post_checks_ports_udp:
   - 69      # TFTP — amorçage PXE

@@ -164,9 +164,12 @@ l'ordre, les étapes ci-dessous — chacune **non couverte hors ligne**.
 ### 2e. `post_checks` — dernier rempart (réel)
 
 - 🔎 `satellite-maintain health check` → rc 0. `satellite-maintain service status` → rc 0.
-- 🔎 `/api/status` → 200 **et** statut sain. 🧩 confirmer le champ exact renvoyé en 6.19
-  (`result == ok` ?) et ajuster l'assertion si besoin.
-- 🔎 Ports en écoute : `ss -tlnp` → 443, 8000, 8883 ; `ss -ulnp` → 69 (TFTP).
+- 🔎 `/api/status` → 200 **et** statut sain. 🧩 confirmer le champ exact renvoyé en 6.19 :
+  `curl -s https://<fqdn>/api/status` → `"result":"ok"` attendu (code amont Foreman 3.18).
+- 🔎 Ports en écoute : `ss -tlnp` → 443, 8000, MQTT ; `ss -ulnp` → 69 (TFTP).
+  🧩 **MQTT : 1883 ou 8883 ?** `ss -tlnp | grep mosquitto`. Le code attend 8883 ; la doc 6.19
+  et le module amont indiquent 1883. Si 1883 : corriger `post_checks_ports_tcp` (le contrôle
+  est bloquant et échouera sinon, APRÈS l'installation — sans dommage, mais le run sera rouge).
 
 ---
 
@@ -201,4 +204,5 @@ Rassemblés ici pour ne pas les rater — tous à trancher **en qualif**, avant 
 - **Discovery** : `--enable-foreman-plugin-discovery` existe-t-elle ? — `satellite_enable_discovery_plugin`.
 - **Marqueurs** `.installed` / `last_scenario.yaml` — `installer_scenarios_dir` (group_vars/all).
 - **`/api/status`** : champ exact du statut sain — `roles/post_checks/tasks/main.yml`.
+- **Port MQTT** 1883 ou 8883 — `roles/post_checks/defaults/main.yml`.
 - **`needs-restarting`** présent (dnf-utils) — sinon l'ajouter aux paquets de base d'`os_prep`.
