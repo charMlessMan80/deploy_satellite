@@ -5,7 +5,8 @@
 #
 # Couverts ici : guard_simulate, check_pristine (3 cas), check_placeholders, check_certificate
 # (PFX : contenu, mot de passe HPAM, droits, format ancien, absence de fuite), organisation.
-# Non couverts (seed, dns, mounts, selinux/crypto, débit) : cf. tests/README.md, ils
+# check_mounts (volume absent, ext4, sous-dimensionné, même périphérique que /) sur faits
+# injectés. Non couverts (seed, selinux/crypto, débit) : cf. tests/README.md, ils
 # nécessitent une VM/AD non représentable dans le conteneur de test.
 set -uo pipefail
 
@@ -267,6 +268,58 @@ if [[ ${rc} -eq 0 ]] && grep -qF "aucune clé d'activation requise" <<<"${out}";
 else
   echo "KO  : cible enregistrée mais secrets RHSM exigés (rc=${rc})" >&2; fails=$((fails + 1))
 fi
+
+# l) Montages dédiés (check_mounts) : faits de la VM conforme modifiés volume par volume.
+#    Avant ce cas, check_mounts était sauté sous simulate : un volume absent faisait planter
+#    success_msg (templaté avant `that`) sur la VM, sans que le harnais l'ait jamais exercé.
+vm_mounts() {  # opérations : drop:<point> | set:<point>:<clé>=<valeur> -> -e JSON
+  python3 - "${VM_FACTS}" "$@" <<'PY'
+import json, sys
+G = 1073741824
+mounts = json.loads(sys.argv[1])["ansible_mounts"]
+for op in sys.argv[2:]:
+    kind, rest = op.split(":", 1)
+    if kind == "drop":
+        mounts = [m for m in mounts if m["mount"] != rest]
+    else:
+        point, kv = rest.split(":", 1)
+        k, v = kv.split("=", 1)
+        for m in mounts:
+            if m["mount"] == point:
+                m[k] = int(float(v) * G) if k == "size_total" else v
+print(json.dumps({"ansible_mounts": mounts}))
+PY
+}
+mnt_case() {  # desc  motif  [opérations vm_mounts]
+  local desc="$1" pat="$2"; shift 2
+  assert_fail "check_mounts : ${desc}" "${pat}" \
+    -i "${CONTAINER}" -e ansible_connection=local -e "$(vm_mounts "$@")"
+}
+mnt_case "/var/lib/pulp absent" \
+  "/var/lib/pulp : n’est pas un point de montage dédié : lance d’abord playbooks/storage.yml" \
+  drop:/var/lib/pulp
+mnt_case "/var/lib/pgsql absent" \
+  "/var/lib/pgsql : n’est pas un point de montage dédié : lance d’abord playbooks/storage.yml" \
+  drop:/var/lib/pgsql
+# Les deux absents : un message PAR volume, et jamais l'erreur Jinja constatée sur la VM.
+out="$(ansible-playbook "${PROBE}" -e "${VM_FACTS}" -i "${CONTAINER}" -e ansible_connection=local \
+  -e "$(vm_mounts drop:/var/lib/pulp drop:/var/lib/pgsql)" 2>&1)"; rc=$?
+if [[ ${rc} -ne 0 ]] \
+   && grep -qF "/var/lib/pulp : n’est pas un point de montage dédié" <<<"${out}" \
+   && grep -qF "/var/lib/pgsql : n’est pas un point de montage dédié" <<<"${out}" \
+   && ! grep -qF "has no element" <<<"${out}"; then
+  echo "OK  (échec attendu) : check_mounts : deux volumes absents, un message clair par volume"
+else
+  echo "KO  : check_mounts : deux volumes absents — rc=${rc}" >&2
+  grep -E "msg|element" <<<"${out}" | head -5 >&2; fails=$((fails + 1))
+fi
+mnt_case "/var/lib/pulp en ext4" "/var/lib/pulp : système de fichiers « ext4 », XFS obligatoire" \
+  set:/var/lib/pulp:fstype=ext4
+mnt_case "/var/lib/pgsql sous le minimum" "/var/lib/pgsql : 0.5 Gio < 1 Gio minimum" \
+  set:/var/lib/pgsql:size_total=0.5
+mnt_case "/var/lib/pulp sur le périphérique de /" \
+  "/var/lib/pulp : même périphérique que / (/dev/mapper/rhel-root)" \
+  set:/var/lib/pulp:device=/dev/mapper/rhel-root
 
 # Référence : en simulate, tout ce qui est couvrable passe
 assert_pass "preflight passe en simulate (happy path)" \

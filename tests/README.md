@@ -43,7 +43,7 @@ sautés. Le tableau dit explicitement ce qui est couvert.
 | racine du PFX ancre active de la cible | oui | oui (racine retirée du magasin) | — |
 | `check_certificate` (PFX) | oui (moderne ; ancien format signalé) | oui (FQDN absent, alias absent, sans racine, clé non appariée, non PKCS#12, mauvais mot de passe, secret introuvable, alias = FQDN, alias vide, PFX 0644, répertoire 0755, autre propriétaire, PFX absent) | Vrai PFX de la PKI et vrai HPAM : sur le seed. |
 | `check_pristine`        | oui (absence ; `satellite-answers.yaml` seul accepté) | oui (`.installed` ; `last_scenario.yaml` lien pendant) | Les marqueurs viennent du code amont : à confirmer sur la VM. |
-| `check_mounts`          | non | non | Sauté sous `simulate`. XFS/LVM dédiés non représentables dans le conteneur. |
+| `check_mounts`          | oui (faits injectés : pulp et pgsql dédiés XFS) | oui (pulp absent, pgsql absent, les deux absents — un message par volume —, ext4, sous le minimum, même périphérique que /) | Vrais volumes XFS/LVM : sur la VM. Auparavant sauté sous `simulate` : c'est pourquoi le plantage de `success_msg` sur volume absent (templaté avant `that` en 2.14) n'a été vu que sur la VM de qualification. |
 | `check_selinux_crypto`  | non | non | Sauté sous `simulate`. SELinux non exposé dans un conteneur comme sur une VM. |
 | `check_placeholders` (vars + secrets vault) | oui | oui (`<<...>>` sur une var ET sur un secret vault) | — |
 | `check_disk_throughput` | non | n/a | Avertissement, jamais bloquant. Sauté sous `simulate`. |

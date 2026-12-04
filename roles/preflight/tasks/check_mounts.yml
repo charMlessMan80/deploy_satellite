@@ -1,31 +1,55 @@
 ---
 # Montages dédiés VÉRIFIÉS, jamais créés ici (playbooks/storage.yml les crée). XFS
 # obligatoire sur /var/lib/pulp : ext4 sature les inodes à cause des liens symboliques
-# de Pulp. Neutralisé sous simulate : le conteneur n'a pas de volumes XFS dédiés.
+# de Pulp. Exercé sous simulate sur les faits injectés par le harnais (tests/lib/vm.sh),
+# comme check_system : le conteneur n'a pas de volumes XFS dédiés, mais la logique, elle,
+# doit être prouvée.
 #
-# L'expression est en un seul bloc avec `and` pour bénéficier du court-circuit Jinja :
-# si le point de montage est absent (_m vide), _m[0] n'est jamais évalué.
+# Aucun accès indexé (_m[0]) dans les arguments de la tâche : en ansible-core 2.14,
+# success_msg et fail_msg sont templatés par l'exécuteur AVANT l'évaluation de `that`.
+# Le court-circuit de `and` dans `that` ne protège donc pas un success_msg qui lit _m[0] :
+# volume absent → « list object has no element 0 » au lieu du message attendu (constaté
+# sur la VM de qualification). Tout passe par _bad et _info, calculés défensivement.
 - name: "Montages dédiés : présents, XFS, dimensionnés, sur périphérique distinct de /"
   ansible.builtin.assert:
-    that: >-
-      _m | length == 1
-      and _m[0].fstype == 'xfs'
-      and _m[0].size_total >= (item.min_gb | int) * 1073741824
-      and _m[0].device != _root_device
-    fail_msg: >-
-      {{ item.path }} non conforme. Exigences : point de montage dédié présent, fstype
-      xfs, taille ≥ {{ item.min_gb }} Go, périphérique ≠ celui de /. Corrige le layout
-      LVM/XFS : prépare le disque de données avec playbooks/storage.yml.
-    success_msg: >-
-      {{ item.path }} conforme ({{ (_m[0].size_total / 1073741824) | round(1) }} Go, xfs).
+    that: _bad | length == 0
+    fail_msg: "{{ item.path }} : {{ _bad | join(' ; ') }}."
+    success_msg: "{{ item.path }} conforme ({{ _info }})."
     quiet: true
   vars:
-    _m: "{{ ansible_mounts | selectattr('mount', 'equalto', item.path) | list }}"
+    _m: "{{ ansible_mounts | default([]) | selectattr('mount', 'equalto', item.path) | list }}"
     _root_device: >-
-      {{ (ansible_mounts | selectattr('mount', 'equalto', '/') | list | first).device }}
+      {{ ansible_mounts | default([]) | selectattr('mount', 'equalto', '/')
+         | map(attribute='device') | first | default('') }}
+    _bad: >-
+      {%- set b = [] -%}
+      {%- if _m | length == 0 -%}
+      {%- set _ = b.append('n’est pas un point de montage dédié : lance d’abord '
+            ~ 'playbooks/storage.yml (simulation, puis confirmation explicite)') -%}
+      {%- elif _m | length > 1 -%}
+      {%- set _ = b.append('monté ' ~ (_m | length) ~ ' fois (montages empilés) : '
+            ~ 'corrige /etc/fstab avant de continuer') -%}
+      {%- else -%}
+      {%- set m = _m | first -%}
+      {%- if (m.fstype | default('')) != 'xfs' -%}
+      {%- set _ = b.append('système de fichiers « ' ~ (m.fstype | default('?'))
+            ~ ' », XFS obligatoire (ext4 sature les inodes avec Pulp)') -%}
+      {%- endif -%}
+      {%- if (m.size_total | default(0) | int) < (item.min_gb | int) * 1073741824 -%}
+      {%- set _ = b.append(('%.1f' | format((m.size_total | default(0) | int) / 1073741824))
+            ~ ' Gio < ' ~ item.min_gb ~ ' Gio minimum') -%}
+      {%- endif -%}
+      {%- if (m.device | default('')) == _root_device -%}
+      {%- set _ = b.append('même périphérique que / (' ~ _root_device
+            ~ ') : un volume dédié est exigé') -%}
+      {%- endif -%}
+      {%- endif -%}
+      {{ b }}
+    _info: >-
+      {{ ('%.1f Gio, %s, %s' | format((_m | first).size_total / 1073741824,
+          (_m | first).fstype, (_m | first).device)) if (_m | length) == 1 else 'n/a' }}
   loop:
     - { path: "{{ pulp_mount }}", min_gb: "{{ pulp_min_size_gb }}" }
     - { path: "{{ pgsql_mount }}", min_gb: "{{ pgsql_min_size_gb }}" }
   loop_control:
     label: "{{ item.path }}"
-  when: not (simulate | bool)
