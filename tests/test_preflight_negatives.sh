@@ -6,8 +6,8 @@
 # Couverts ici : guard_simulate, check_pristine (3 cas), check_placeholders, check_certificate
 # (PFX : contenu, mot de passe HPAM, droits, format ancien, absence de fuite), organisation.
 # check_mounts (volume absent, ext4, sous-dimensionné, même périphérique que /) sur faits
-# injectés. Non couverts (seed, selinux/crypto, débit) : cf. tests/README.md, ils
-# nécessitent une VM/AD non représentable dans le conteneur de test.
+# injectés ; check_disk_throughput (stub dd). Non couverts (seed, selinux/crypto) : cf.
+# tests/README.md, ils nécessitent une VM/AD non représentable dans le conteneur de test.
 set -uo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -31,7 +31,7 @@ trust_test_root >/dev/null
 PROBE="$(mktemp /tmp/preflight_probe.XXXXXX.yml)"
 FAKE_SCEN="$(mktemp -d /tmp/satellite-scenarios.XXXXXX)"
 PERM="$(mktemp -d /tmp/pfx-perm.XXXXXX)"   # copies du PFX aux droits volontairement faux
-STUBCTL=(.hostname_short .hostname_fqdn .locale_charmap .getent_sss .chrony .chrony_rc)
+STUBCTL=(.hostname_short .hostname_fqdn .locale_charmap .getent_sss .chrony .chrony_rc .dd .dd_rc)
 clear_stubs() { local f; for f in "${STUBCTL[@]}"; do rm -f "tests/stubs/${f}"; done; }
 trap 'stop_fake_hpam; clear_stubs; rm -f "${PROBE}"; rm -rf "${FAKE_SCEN}" "${PERM}"' EXIT
 start_fake_hpam
@@ -351,6 +351,45 @@ mnt_case "/var/lib/pgsql sous le minimum" "/var/lib/pgsql : 0.5 Gio < 1 Gio mini
 mnt_case "/var/lib/pulp sur le périphérique de /" \
   "/var/lib/pulp : même périphérique que / (/dev/mapper/rhel-root)" \
   set:/var/lib/pulp:device=/dev/mapper/rhel-root
+
+# m) Débit disque (check_disk_throughput) : stub dd qui rejoue des sorties réelles. dd change
+#    d'unité selon le débit ; l'ancien contrôle ne lisait que « MB/s » et affichait 0 sinon
+#    (constaté : « 0 Mo/s » sur la VM pour 4,6 GB/s). Débit attendu = octets / durée / 10^6.
+dd_case() {  # desc  fixture  motif-attendu  [motif-interdit]
+  local desc="$1" fx="$2" pat="$3" bad="${4:-}"
+  clear_stubs; echo "${fx}" > tests/stubs/.dd
+  local out rc; out="$(ansible-playbook "${PROBE}" -e "${VM_FACTS}" -i "${CONTAINER}" -e ansible_connection=local 2>&1)"; rc=$?
+  if [[ ${rc} -eq 0 ]] && grep -qF -- "${pat}" <<<"${out}" && { [[ -z "${bad}" ]] || ! grep -qF -- "${bad}" <<<"${out}"; }; then
+    echo "OK  (succès attendu) : check_disk_throughput : ${desc}"
+  else
+    echo "KO  : check_disk_throughput : ${desc} — rc=${rc}" >&2; grep -F "bit" <<<"${out}" | tail -3 >&2
+    fails=$((fails + 1))
+  fi
+}
+dd_case "sortie en GB/s (4,6 GB/s) -> 4599.9 Mo/s, conforme" gbs \
+  "Débit 4599.9 Mo/s sur /var/lib/pulp (seuil 80 Mo/s) : conforme." "AVERTISSEMENT : débit"
+dd_case "sortie en MB/s (250 MB/s) -> conforme" mbs \
+  "Débit 250.0 Mo/s sur /var/lib/pulp (seuil 80 Mo/s) : conforme." "AVERTISSEMENT : débit"
+dd_case "sortie en MB/s sous le seuil (50 MB/s) -> avertissement, pas d'échec" mbs-slow \
+  "AVERTISSEMENT : débit 50.0 Mo/s sur /var/lib/pulp, sous le seuil de 80 Mo/s"
+dd_case "sortie en kB/s (67,1 kB/s) -> avertissement à 0.1 Mo/s" kbs \
+  "AVERTISSEMENT : débit 0.1 Mo/s sur /var/lib/pulp, sous le seuil de 80 Mo/s"
+dd_case "« 1 byte » et durée en notation scientifique -> lue" sci \
+  "AVERTISSEMENT : débit 0.1 Mo/s"
+clear_stubs; echo garbage > tests/stubs/.dd
+assert_fail "check_disk_throughput : sortie illisible -> échec, jamais « 0 Mo/s »" \
+  "Mesure du débit illisible sur /var/lib/pulp (dd rc=0)" -i "${CONTAINER}" -e ansible_connection=local
+clear_stubs; echo nospace > tests/stubs/.dd; echo 1 > tests/stubs/.dd_rc
+assert_fail "check_disk_throughput : dd en échec -> échec, cause affichée" \
+  "No space left on device" -i "${CONTAINER}" -e ansible_connection=local
+clear_stubs
+rm -f tests/stubs/dd.log
+assert_pass "check_disk_throughput : mesure par défaut" -i "${CONTAINER}" -e ansible_connection=local
+if grep -qxF 'if=/dev/zero of=/var/lib/pulp/.preflight_iotest bs=1M count=256 oflag=direct conv=fdatasync ' tests/stubs/dd.log 2>/dev/null; then
+  echo "OK  : dd appelé avec oflag=direct conv=fdatasync (256 Mio sur /var/lib/pulp)"
+else
+  echo "KO  : arguments de dd inattendus" >&2; cat tests/stubs/dd.log >&2; fails=$((fails + 1))
+fi
 
 # Référence : en simulate, tout ce qui est couvrable passe
 assert_pass "preflight passe en simulate (happy path)" \

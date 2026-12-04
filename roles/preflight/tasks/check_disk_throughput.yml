@@ -1,39 +1,73 @@
 ---
-# Débit disque sur /var/lib/pulp : AVERTISSEMENT, jamais blocage. Un disque lent
-# n'empêche pas l'installation, il rend les publications de content views pénibles —
-# autant le savoir avant de se demander pourquoi une publication dure trois heures.
-# Neutralisé sous simulate.
+# Débit disque sur /var/lib/pulp : AVERTISSEMENT si sous le seuil, jamais blocage pour un
+# disque lent. Un disque lent n'empêche pas l'installation, il rend les publications de
+# content views pénibles — autant le savoir avant de se demander pourquoi une publication
+# dure trois heures.
+#
+# Une mesure ILLISIBLE, elle, ÉCHOUE : afficher « 0 Mo/s » (ancien comportement, constaté sur
+# la VM de qualification alors que dd mesurait 4,6 GB/s) est pire que de ne rien dire.
+#
+# Exercé sous simulate : `dd` y est un stub (tests/stubs/dd) qui rejoue des sorties réelles
+# et journalise ses arguments ; rien n'est écrit dans le conteneur.
 - name: "Mesure du débit d'écriture (256 Mio temporaire) sur {{ pulp_mount }}"
   ansible.builtin.command:
-    cmd: >-
-      dd if=/dev/zero of={{ pulp_mount }}/.preflight_iotest
-      bs=1M count=256 oflag=direct conv=fdatasync
-  environment:
-    LC_ALL: C
+    # oflag=direct : contourne le cache de pages (sinon on mesure la RAM) ;
+    # conv=fdatasync : la durée inclut l'écriture effective sur le disque.
+    argv:
+      - dd
+      - if=/dev/zero
+      - "of={{ pulp_mount }}/.preflight_iotest"
+      - bs=1M
+      - count=256
+      - oflag=direct
+      - conv=fdatasync
+  # LC_ALL=C : sortie de dd en anglais, format stable (« bytes … copied, … s, »).
+  environment: "{{ _preflight_env | combine({'LC_ALL': 'C'}) }}"
   changed_when: false
   # check_mode: false — écrit réellement un fichier temporaire aussitôt supprimé.
-  # Impossible en --check, mais ce n'est qu'un avertissement, jamais bloquant.
+  # Impossible en --check, et la mesure est le seul objet de la tâche.
   check_mode: false
   register: preflight_iotest
-  failed_when: false
-  when: not (simulate | bool)
+  failed_when: false   # la cause est affichée par l'assertion de lecture ci-dessous
 
 - name: "Nettoyage du fichier de mesure"
   ansible.builtin.file:
     path: "{{ pulp_mount }}/.preflight_iotest"
     state: absent
   changed_when: false
-  when: not (simulate | bool)
 
-- name: "Avertir si le débit est sous le seuil"
+# dd change d'UNITÉ selon le débit (kB/s, MB/s, GB/s) : l'ancien contrôle ne lisait que
+# « MB/s » et retombait sur 0 sinon. On calcule à partir des deux nombres toujours présents :
+# octets copiés et durée (« 268435456 bytes (268 MB, 256 MiB) copied, 0.0583 s, 4.6 GB/s » ;
+# « 1 byte copied, 1.2985e-05 s, … » : singulier et notation scientifique possibles).
+# Expression SANS antislash (piège d'échappement Jinja en 2.14) ; Mo/s = 10^6 octets/s,
+# comme le « MB » de dd.
+- name: "Lecture de la mesure (octets et durée)"
+  ansible.builtin.set_fact:
+    _preflight_dd: >-
+      {{ (preflight_iotest.stderr | default(''))
+         | regex_findall('([0-9]+) bytes? .*copied, ([0-9.e+-]+) s,') }}
+
+- name: "La mesure doit être lisible"
+  ansible.builtin.assert:
+    that:
+      - preflight_iotest.rc | default(-1) == 0
+      - _preflight_dd | length == 1
+      - (_preflight_dd[0][1] | float) > 0
+    fail_msg: >-
+      Mesure du débit illisible sur {{ pulp_mount }} (dd rc={{ preflight_iotest.rc | default('?') }}) :
+      « {{ (preflight_iotest.stderr | default('') | trim).splitlines() | last | default('sortie vide') }} ».
+      Attendu : « <octets> bytes … copied, <durée> s, … ». Le débit n'est PAS affiché à 0 :
+      corrige la cause (espace, droits, montage) ou mesure à la main avec la même commande dd.
+    quiet: true
+
+- name: "Débit mesuré"
   ansible.builtin.debug:
     msg: >-
-      AVERTISSEMENT : débit {{ _mbs }} Mo/s sur {{ pulp_mount }}, sous le seuil de
-      {{ disk_min_mbs }} Mo/s. Installation possible mais publications lentes.
+      {{ ('AVERTISSEMENT : débit ' ~ _mbs ~ ' Mo/s sur ' ~ pulp_mount ~ ', sous le seuil de '
+          ~ disk_min_mbs ~ ' Mo/s. Installation possible mais publications lentes.')
+         if (_mbs | float) < (disk_min_mbs | float)
+         else ('Débit ' ~ _mbs ~ ' Mo/s sur ' ~ pulp_mount ~ ' (seuil ' ~ disk_min_mbs
+               ~ ' Mo/s) : conforme.') }}
   vars:
-    _mbs: >-
-      {{ ((preflight_iotest.stderr | default('')
-           | regex_findall('([0-9.]+) MB/s')) + ['0']) | first }}
-  when:
-    - not (simulate | bool)
-    - (_mbs | float) < (disk_min_mbs | float)
+    _mbs: "{{ '%.1f' | format((_preflight_dd[0][0] | int) / (_preflight_dd[0][1] | float) / 1000000) }}"

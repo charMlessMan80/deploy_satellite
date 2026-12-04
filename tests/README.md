@@ -49,7 +49,7 @@ sautés. Le tableau dit explicitement ce qui est couvert.
 | `check_mounts`          | oui (faits injectés : pulp et pgsql dédiés XFS) | oui (pulp absent, pgsql absent, les deux absents — un message par volume —, ext4, sous le minimum, même périphérique que /) | Vrais volumes XFS/LVM : sur la VM. Auparavant sauté sous `simulate` : c'est pourquoi le plantage de `success_msg` sur volume absent (templaté avant `that` en 2.14) n'a été vu que sur la VM de qualification. |
 | `check_selinux_crypto`  | non | non | Sauté sous `simulate`. SELinux non exposé dans un conteneur comme sur une VM. |
 | `check_placeholders` (vars + secrets vault) | oui | oui (`<<...>>` sur une var ET sur un secret vault) | — |
-| `check_disk_throughput` | non | n/a | Avertissement, jamais bloquant. Sauté sous `simulate`. |
+| `check_disk_throughput` | oui (stub `dd`, sorties réelles : GB/s, MB/s, kB/s, « 1 byte » + durée en notation scientifique ; débit calculé octets/durée ; avertissement sous 80 Mo/s sans échec ; arguments `oflag=direct conv=fdatasync` vérifiés) | oui (sortie illisible → échec explicite, jamais « 0 Mo/s » ; dd en échec → cause affichée) | Vrai disque : sur la VM. Avant : seul « MB/s » était lu, d'où « 0 Mo/s » pour 4,6 GB/s sur la VM de qualification. |
 
 ### `run.sh` (`tests/test_run_wrapper.sh`, faux `ansible-playbook` qui journalise)
 

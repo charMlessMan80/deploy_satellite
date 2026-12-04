@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# STUB de dd (sous simulate, PATH préfixé) pour check_disk_throughput. N'écrit RIEN : rejoue
+# sur stderr la sortie réelle désignée par le fichier de contrôle .dd (mbs par défaut ;
+# gbs, kbs, mbs-slow, sci, garbage, nospace) depuis tests/fixtures/dd/, avec le code retour
+# de .dd_rc (0 par défaut). Journalise ses arguments (%q) dans dd.log.
+here="$(cd "$(dirname "$0")" && pwd)"
+{ printf '%q ' "$@"; echo; } >> "${here}/dd.log"
+fx="$(cat "${here}/.dd" 2>/dev/null || echo mbs)"
+cat "${here}/../fixtures/dd/${fx}.txt" >&2
+exit "$(cat "${here}/.dd_rc" 2>/dev/null || echo 0)"
