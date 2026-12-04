@@ -196,6 +196,14 @@ assert_fail "check_site_vars refuse un code d'instance HPAM vide (aucun défaut 
 assert_fail "check_site_vars refuse un code d'instance HPAM hors P/Q" \
   "hpam_environment_code = « q » : valeurs admises P ou Q" \
   -i "${CONTAINER}" -e ansible_connection=local -e hpam_environment_code=q
+# TLS vérifié vers HPAM dès le début du preflight, adresse en échec nommée.
+assert_fail "check_hpam_tls : AC non fournie -> instance HPAM nommée" \
+  "Connexion TLS vérifiée impossible vers https://localhost:18443/api/public/v3 (instance HPAM « Q »)" \
+  -i "${CONTAINER}" -e ansible_connection=local -e "hpam_ca_path=''"
+assert_fail "check_hpam_tls : service de clé d'API injoignable -> adresse nommée" \
+  "Connexion TLS vérifiée impossible vers https://localhost:18444/apikey (service de clé d'API)" \
+  -i "${CONTAINER}" -e ansible_connection=local -e hpam_api_key_service_url=https://localhost:18444/apikey
+
 # Variables HPAM à null : refus explicite qui nomme la variable (optionnelle ou obligatoire).
 assert_fail "check_site_vars refuse hpam_run_as_password à null" \
   "« hpam_run_as_password » est définie à null" \

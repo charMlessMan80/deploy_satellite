@@ -26,6 +26,14 @@ préparé.
    🔎 le preflight lit le PFX en mémoire et vérifie SAN (FQDN **et** alias), clé, chaîne
    intermédiaire + racine, validité ; il **signale** un PFX à l'ancien format (`-legacy`).
    🔎 ticket Kerberos valide sur le seed (`klist`) pour la lecture HPAM.
+1-bis. ⚠️ **Confiance TLS du seed envers HPAM.** Tant que la racine de l'AC interne n'est pas
+   dans le magasin de confiance du seed, **`hpam_ca_path` est en pratique nécessaire**
+   (`group_vars/all/99-site.yml` : chemin d'un fichier PEM contenant cette racine). Les deux
+   instances HPAM (`P` et `Q`) sont **deux serveurs distincts** : vérifier chacune séparément,
+   ainsi que le service de clé d'API. 🔎 depuis le seed, pour chaque URL :
+   `curl -sS -o /dev/null -w '%{http_code}\n' --cacert <hpam_ca_path> <url>` → un code HTTP
+   (même 401/404), pas d'erreur de certificat. Le preflight fait ce contrôle dès son début
+   (`check_hpam_tls`) et nomme l'adresse en échec. Ne jamais désactiver la vérification.
 2. **Vault rempli et chiffré** : `inventory/group_vars/all/vault.yml` +
    `inventory/group_vars/satellite_{prod,qual}/vault.yml` (copiés des `.example`, complétés,
    `ansible-vault encrypt`). Aucun `<<...>>` restant.

@@ -9,5 +9,7 @@
 # hpam_base_url_prod: "https://hpam-prod.example.com:8443/BeyondTrust/api/public/v3"
 # hpam_api_key_service_url: "https://frameworkservices.example.com/vault/secrets"
 # hpam_run_as_domain: "EXAMPLE.LOCAL"
-# Optionnel : AC pour vérifier HPAM si elle n'est pas dans le magasin système du seed.
+# AC pour vérifier HPAM et le service de clé d'API. En pratique NÉCESSAIRE tant que la racine
+# interne n'est pas dans le magasin de confiance du seed (le preflight vérifie la connexion
+# TLS vers les deux adresses dès son début et nomme celle qui échoue).
 # hpam_ca_path: "/chemin/vers/ac-hpam.crt"

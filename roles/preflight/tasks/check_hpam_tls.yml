@@ -1,0 +1,50 @@
+---
+# Connexion TLS VÉRIFIÉE depuis le seed vers l'instance HPAM désignée et vers le service de
+# clé d'API, avant tout autre contrôle qui en dépend (PFX, secrets). Constaté au premier run
+# réel : le seed ne faisait pas confiance à l'AC interne de HPAM. On veut le savoir ici, en
+# nommant l'adresse en échec, pas au milieu de la lecture d'un secret.
+#
+# Toute réponse HTTP (200, 401, 404…) prouve que la poignée de main TLS a été vérifiée :
+# seule l'absence de réponse (status -1 : certificat refusé, nom, port, pare-feu) échoue.
+# Aucune authentification ici, donc aucun secret en jeu. La vérification n'est JAMAIS
+# désactivable (même règle que hpam_read). Après check_site_vars : les URL et le code
+# d'instance y sont garantis non vides et valides.
+- name: "HPAM : connexion TLS vérifiée depuis le seed"
+  ansible.builtin.uri:
+    url: "{{ item.url }}"
+    method: GET
+    validate_certs: true
+    ca_path: "{{ _ca if (_ca | length) > 0 else omit }}"
+    timeout: 15
+  vars:
+    _ca: "{{ hpam_ca_path | default('', true) | string }}"
+  loop:
+    - url: "{{ hpam_base_url_qa if hpam_environment_code == 'Q' else hpam_base_url_prod }}"
+      label: "instance HPAM « {{ hpam_environment_code }} »"
+    - url: "{{ hpam_api_key_service_url }}"
+      label: "service de clé d'API"
+  loop_control:
+    label: "{{ item.label }}"
+  delegate_to: localhost
+  become: false
+  run_once: true
+  check_mode: false   # lecture seule (GET sans authentification), utile aussi en --check
+  failed_when: false  # la cause est affichée par l'assertion suivante
+  register: _preflight_hpam_tls
+
+- name: "HPAM : chaque adresse doit répondre en TLS vérifié"
+  ansible.builtin.assert:
+    that: (item.status | default(-1) | int) > 0
+    fail_msg: >-
+      Connexion TLS vérifiée impossible vers {{ item.item.url }} ({{ item.item.label }}) :
+      {{ item.msg | default('?') }}. Certificat refusé → la racine interne n'est pas dans le
+      magasin de confiance du seed : renseigne hpam_ca_path (99-site.yml, groupe all), ne
+      désactive JAMAIS la vérification. Sinon : nom, port ou pare-feu entre le seed et cette
+      adresse.
+    success_msg: "{{ item.item.url }} ({{ item.item.label }}) : TLS vérifié, HTTP {{ item.status | default('?') }}."
+    quiet: true
+  loop: "{{ _preflight_hpam_tls.results }}"
+  loop_control:
+    label: "{{ item.item.label }}"
+  delegate_to: localhost
+  run_once: true

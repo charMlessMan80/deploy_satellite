@@ -14,6 +14,11 @@
 - name: "Variables du site renseignées (99-site.yml)"
   ansible.builtin.import_tasks: check_site_vars.yml
 
+# Dès que les URL sont garanties renseignées : sans TLS vérifié vers HPAM, ni le PFX ni
+# les secrets ne sont lisibles ; autant le dire tout de suite, adresse en échec nommée.
+- name: "HPAM joignable en TLS vérifié (instance désignée + service de clé d'API)"
+  ansible.builtin.import_tasks: check_hpam_tls.yml
+
 - name: "Exécution depuis le bon seed"
   ansible.builtin.import_tasks: check_seed.yml
 

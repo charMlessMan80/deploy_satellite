@@ -35,6 +35,7 @@ sautés. Le tableau dit explicitement ce qui est couvert.
 |---|:---:|:---:|---|
 | `check_cwd` (racine)    | oui (happy path) | non¹ | ¹ Le mauvais CWD casse avant le rôle (« rôle introuvable ») ; l'assertion couvre les cas où le rôle est trouvé mais le CWD faux. |
 | `guard_simulate`        | oui (happy path) | oui (`simulate=true` sur `prod.yml`) | — |
+| `check_hpam_tls` (TLS vérifié vers l'instance HPAM désignée et le service de clé d'API) | oui (faux HPAM, AC de test) | oui (AC non fournie → adresse de l'instance nommée ; service de clé injoignable → son adresse nommée) | Vraie AC interne, vrais serveurs P et Q : sur le seed. |
 | `check_seed`            | non | non | Sauté sous `simulate`. Dépend du `hostname -f` réel du seed, non représentable hors infra. |
 | `check_site_vars`       | oui | oui (alias, org, emplacement, URL HPAM, seed, code d'instance HPAM vides ; code hors P/Q ; variable HPAM à null, optionnelle ou non ; variable obligatoire à null) | — |
 | `check_system`          | oui | oui (RAM, CPU, swap, RHEL 8, aarch64, /var/log, cumul sur /, /tmp noexec, aucun montage, hostname court, majuscules, locale, compte SSSD) | Distribution RHEL (conteneur AlmaLinux) ; vrais faits de la VM ; **mémoire dynamique Hyper-V : non détectable, contrôle manuel**. |
