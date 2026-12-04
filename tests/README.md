@@ -57,6 +57,10 @@ sautés. Le tableau dit explicitement ce qui est couvert.
 |---|:---:|:---:|---|
 | options transmises telles quelles (`-K`, `--check`, `-e` à espaces, `-vv`) | oui | — | — |
 | lancement depuis la racine, appel depuis un autre répertoire | oui | — | — |
+| refus avant `ansible-playbook` : sans `-i`, inventaire sans hôte (modifié à la main), inventaire inexistant, `--limit` sans correspondance | — | oui | — |
+| formes `--inventory=`, `-i` collé, `-l` collé | oui | — | — |
+| vault chiffré sans mot de passe : comptage des hôtes sans déchiffrement | oui | — | — |
+| avertissement « NE PAS MODIFIER » en tête de `inventory/{prod,qual}.yml` | oui | — | — |
 
 ### Rôle `certificates` (PFX factices de `tests/gen_test_certs.sh`, faux HPAM)
 

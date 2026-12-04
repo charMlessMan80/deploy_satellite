@@ -35,7 +35,11 @@ Sans moyen d'élévation, chaque playbook échoue **dès sa première tâche**, 
 faits, avec un message qui dit d'ajouter `-K` (`preflight/check_become`).
 
 L'inventaire est **toujours explicite** (`-i inventory/prod.yml` ou `inventory/qual.yml`) :
-aucun inventaire par défaut, pour ne jamais toucher la production par accident.
+aucun inventaire par défaut, pour ne jamais toucher la production par accident. `run.sh`
+refuse un lancement sans `-i`, et un inventaire (ou un `--limit`) qui ne désigne **aucun
+hôte** : sans ce refus, `ansible-playbook` termine « no hosts matched » en succès, play vide.
+`inventory/prod.yml` et `inventory/qual.yml` **ne se modifient pas** : les valeurs du site
+vont dans `inventory/group_vars/<groupe>/99-site.yml`.
 
 ## Ordre de déploiement
 

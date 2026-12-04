@@ -9,6 +9,10 @@ Règles qui ne changent pas :
 - On déploie **la qualification d'abord, la production ensuite**. On ne touche la prod qu'une
   fois la qualif validée de bout en bout.
 - L'inventaire est **toujours explicite** (`-i inventory/qual.yml` ou `inventory/prod.yml`).
+  ⚠️ **Ne jamais modifier `inventory/qual.yml` ni `inventory/prod.yml`** : ils ne portent qu'un
+  nom logique ; le nom réel du serveur va dans `satellite_fqdn` (`99-site.yml`). 🔎
+  `git status inventory/` → rien de modifié. `run.sh` refuse un inventaire sans hôte (sinon :
+  « no hosts matched » et play vide terminé en succès).
 - ⚠️ **Élévation** : si le compte qui lance n'a pas sudo sans mot de passe sur la cible,
   ajouter **`-K`** à **chacun des trois playbooks** — `preflight.yml`, `storage.yml`,
   `deploy_satellite.yml` — par exemple

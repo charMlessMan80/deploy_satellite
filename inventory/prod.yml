@@ -1,4 +1,9 @@
 ---
+# NE PAS MODIFIER : les valeurs du site vont dans group_vars/satellite_prod/99-site.yml
+# (nom réel du serveur : satellite_fqdn). Ce fichier ne porte que la structure et un nom
+# LOGIQUE ; le modifier à la main a déjà produit « no hosts matched » et un play vide
+# terminé en succès (run.sh refuse désormais un inventaire sans hôte).
+#
 # Inventaire PRODUCTION — fichier séparé délibérément : toucher un environnement impose de
 # le désigner explicitement (-i inventory/prod.yml) ; aucun --limit oublié ne peut faire
 # déborder un run sur l'autre. On déploie toujours la qualif d'abord, la prod ensuite.
