@@ -199,6 +199,7 @@ Le dépôt doit être validable sans machine cible.
   variables (`test_vars_symmetry`, `test_site_vars`), `test_preflight_negatives` (chaque
   contrôle bloquant), `test_certificates`, `test_subscription`, `test_installer_args`,
   `test_post_checks`, `test_hpam_read`, `test_storage`, `test_pretask_blocking`,
+  `test_run_wrapper` (`run.sh` : options transmises, inventaire sans hôte refusé),
   `test_no_secrets`, `test_no_devpaths`, `test_history_clean` (motifs locaux, jamais commis).
   Il n'y a **pas** de `test_placeholders.sh` : les placeholders et variables vides sont refusés
   au déploiement par le preflight (`check_site_vars`, `check_placeholders`), et
