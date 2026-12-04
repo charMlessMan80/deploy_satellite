@@ -4,9 +4,28 @@
 # signifie un 99-site.yml absent ou incomplet : on s'arrête ici, avant tout contrôle qui
 # l'utiliserait avec un message moins clair. Actif même sous simulate. Liste : source
 # unique dans roles/preflight/defaults (preflight_required_site_vars).
+#
+# Variables HPAM définies à null (clé YAML sans valeur, ex. `hpam_run_as_password:`) :
+# refusées explicitement, en nommant la variable, jamais sa valeur. Sans ce contrôle, la
+# première tâche qui les manipule échoue sur un TypeError, parfois sous no_log, où ne
+# s'affiche que « censored ». Les variables internes du rôle (hpam_read_*) sont exclues.
+- name: "Aucune variable HPAM définie à null"
+  ansible.builtin.assert:
+    that: lookup('ansible.builtin.vars', item) is not none
+    fail_msg: >-
+      « {{ item }} » est définie à null (clé YAML sans valeur). Donne-lui une valeur dans
+      inventory/group_vars/<groupe>/99-site.yml (ou le vault), ou supprime la ligne : une
+      variable optionnelle absente vaut "".
+    quiet: true
+  loop: >-
+    {{ query('ansible.builtin.varnames', '^hpam_') | reject('match', '^hpam_read_') | sort }}
+  loop_control:
+    label: "{{ item }}"
+
+# null compte comme vide (default(…, true)) : sinon `None | string` donnait « None », non vide.
 - name: "Variable du site obligatoire renseignée"
   ansible.builtin.assert:
-    that: (lookup('vars', item, default='') | string | trim | length) > 0
+    that: (lookup('vars', item, default='') | default('', true) | string | trim | length) > 0
     fail_msg: >-
       « {{ item }} » est vide ou absente. Renseigne-la dans
       inventory/group_vars/<groupe>/99-site.yml (jamais commis ; modèle :
@@ -30,7 +49,7 @@
 
 - name: "URL de l'instance HPAM désignée renseignée"
   ansible.builtin.assert:
-    that: (lookup('vars', item, default='') | string | trim | length) > 0
+    that: (lookup('vars', item, default='') | default('', true) | string | trim | length) > 0
     fail_msg: >-
       « {{ item }} » est vide ou absente (instance HPAM « {{ hpam_environment_code }} »).
       Renseigne-la dans inventory/group_vars/<groupe>/99-site.yml.

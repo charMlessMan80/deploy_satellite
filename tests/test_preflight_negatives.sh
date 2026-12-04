@@ -196,6 +196,16 @@ assert_fail "check_site_vars refuse un code d'instance HPAM vide (aucun défaut 
 assert_fail "check_site_vars refuse un code d'instance HPAM hors P/Q" \
   "hpam_environment_code = « q » : valeurs admises P ou Q" \
   -i "${CONTAINER}" -e ansible_connection=local -e hpam_environment_code=q
+# Variables HPAM à null : refus explicite qui nomme la variable (optionnelle ou obligatoire).
+assert_fail "check_site_vars refuse hpam_run_as_password à null" \
+  "« hpam_run_as_password » est définie à null" \
+  -i "${CONTAINER}" -e ansible_connection=local -e '{"hpam_run_as_password": null}'
+assert_fail "check_site_vars refuse hpam_api_key_service_url à null" \
+  "« hpam_api_key_service_url » est définie à null" \
+  -i "${CONTAINER}" -e ansible_connection=local -e '{"hpam_api_key_service_url": null}'
+assert_fail "check_site_vars refuse une variable obligatoire à null (pas « None »)" \
+  "« satellite_alias » est vide" \
+  -i "${CONTAINER}" -e ansible_connection=local -e '{"satellite_alias": null}'
 assert_fail "check_site_vars refuse un seed attendu vide" \
   "« expected_seed » est vide" \
   -i "${CONTAINER}" -e ansible_connection=local -e "expected_seed=''"

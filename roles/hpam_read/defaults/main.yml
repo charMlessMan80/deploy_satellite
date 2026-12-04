@@ -11,13 +11,15 @@ hpam_read_purpose: "secret HPAM"
 hpam_operator: "{{ lookup('ansible.builtin.pipe', 'id -un') }}"
 
 # Mot de passe « runas » optionnel. Vide = non transmis. S'il est requis, il vient du vault
-# (jamais en clair dans group_vars).
+# (jamais en clair dans group_vars). null (clé sans valeur) est traité comme "".
 hpam_run_as_password: ""
 
 # Fichier de l'AC à utiliser pour vérifier HPAM et le service de clé d'API. Vide = magasin
 # de confiance système du nœud de contrôle. La vérification TLS n'est JAMAIS désactivable :
 # il n'existe volontairement aucune variable pour passer validate_certs à false.
 hpam_ca_path: ""
+# Forme normalisée utilisée par les tâches : null (clé YAML sans valeur) traité comme "".
+_hpam_ca_path: "{{ hpam_ca_path | default('', true) | string }}"
 
 # URL de base de l'instance HPAM désignée par hpam_environment_code (variable du site) :
 # Q → hpam_base_url_qa, P → hpam_base_url_prod, comme dans rhel_post_install. Le code

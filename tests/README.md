@@ -36,7 +36,7 @@ sautés. Le tableau dit explicitement ce qui est couvert.
 | `check_cwd` (racine)    | oui (happy path) | non¹ | ¹ Le mauvais CWD casse avant le rôle (« rôle introuvable ») ; l'assertion couvre les cas où le rôle est trouvé mais le CWD faux. |
 | `guard_simulate`        | oui (happy path) | oui (`simulate=true` sur `prod.yml`) | — |
 | `check_seed`            | non | non | Sauté sous `simulate`. Dépend du `hostname -f` réel du seed, non représentable hors infra. |
-| `check_site_vars`       | oui | oui (alias, org, emplacement, URL HPAM, seed, code d'instance HPAM vides ; code hors P/Q) | — |
+| `check_site_vars`       | oui | oui (alias, org, emplacement, URL HPAM, seed, code d'instance HPAM vides ; code hors P/Q ; variable HPAM à null, optionnelle ou non ; variable obligatoire à null) | — |
 | `check_system`          | oui | oui (RAM, CPU, swap, RHEL 8, aarch64, /var/log, cumul sur /, /tmp noexec, aucun montage, hostname court, majuscules, locale, compte SSSD) | Distribution RHEL (conteneur AlmaLinux) ; vrais faits de la VM ; **mémoire dynamique Hyper-V : non détectable, contrôle manuel**. |
 | `check_time` (chrony) | oui (sortie réelle de `chronyc tracking`, stub) | oui (non synchronisé, décalage 2,5 s, chronyd injoignable) | Vrai chronyd : sur la VM. |
 | `check_dns` (A + PTR + alias) | oui (résolution réelle : `--hostname`/`--add-host`) | oui (alias non résolu, alias ailleurs, PTR ≠ FQDN) | DNS de l'AD : sur la VM. |
@@ -85,6 +85,7 @@ sautés. Le tableau dit explicitement ce qui est couvert.
 | vérification TLS active (AC non fournie → refus, cause affichée) | — | oui | — |
 | paramètres manquants (titre, code d'instance) | — | oui | — |
 | 401 à l'ouverture de session après clé d'API obtenue → piste `hpam_environment_code` | — | oui | — |
+| variables à null : `hpam_run_as_password`, `hpam_ca_path` traitées comme vides ; obligatoire (`hpam_run_as_domain`) → échec qui la nomme | oui | oui | — |
 | Kerberos réel (`use_gssapi`), vraie API BeyondTrust | non | — | **Non couvert** : le faux serveur ne demande pas `Negotiate`. Noms de champs (`Title`, `Id`, `Password`) repris de rhel_post_install, à confirmer contre le vrai HPAM. |
 
 ### Rôle `storage` / `playbooks/storage.yml` (disque fictif, stubs)

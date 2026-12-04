@@ -90,6 +90,14 @@ assert_fail "AC non fournie -> la vérification TLS refuse le faux serveur" "CER
 assert_fail "401 à l'ouverture de session -> piste hpam_environment_code" \
   "la clé d'API a été obtenue mais l'instance la refuse : vérifie hpam_environment_code (instance HPAM, indépendante de l'environnement cible)" \
   -e t=satellite-test-secret -e hpam_base_url_qa=https://localhost:18443/refuse/api/public/v3
+# Variables HPAM à null (clé YAML sans valeur) : optionnelles traitées comme "", obligatoires
+# refusées en nommant la variable (avant : TypeError sous no_log, « censored » seul).
+assert_pass "hpam_run_as_password à null -> traité comme vide" satellite-test-secret FAKE-HPAM-SECRET-101 \
+  -e '{"hpam_run_as_password": null}'
+assert_fail "hpam_ca_path à null -> traité comme vide (vérification TLS par le magasin système)" \
+  "CERTIFICATE_VERIFY_FAILED" -e t=satellite-test-secret -e '{"hpam_ca_path": null}'
+assert_fail "hpam_run_as_domain à null -> échec qui nomme la variable" \
+  "« hpam_run_as_domain » est définie à null" -e t=satellite-test-secret -e '{"hpam_run_as_domain": null}'
 assert_fail "titre vide -> paramètre manquant" "paramètre manquant" -e t=''
 assert_fail "code d'environnement inconnu -> paramètre manquant" "paramètre manquant" \
   -e t=satellite-test-secret -e hpam_environment_code=X

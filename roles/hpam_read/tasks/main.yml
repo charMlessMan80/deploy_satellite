@@ -28,6 +28,27 @@
       ansible.builtin.set_fact:
         hpam_read_result: null
 
+    # Une clé YAML sans valeur (`hpam_run_as_domain:`) vaut null, pas "" : `default('')` ne la
+    # remplace pas et les tâches suivantes échoueraient sur un TypeError, parfois sous no_log
+    # (« censored »). On nomme la variable, jamais sa valeur. Les optionnelles
+    # (hpam_run_as_password, hpam_ca_path) traitent null comme "".
+    - name: "HPAM : aucune variable obligatoire définie à null"
+      ansible.builtin.assert:
+        that: lookup('ansible.builtin.vars', item, default='') is not none
+        fail_msg: >-
+          HPAM ({{ hpam_read_purpose }}) : « {{ item }} » est définie à null (clé YAML sans
+          valeur). Donne-lui une valeur dans les variables du site, ou supprime la ligne.
+        quiet: true
+      loop:
+        - hpam_environment_code
+        - hpam_base_url_qa
+        - hpam_base_url_prod
+        - hpam_api_key_service_url
+        - hpam_run_as_domain
+        - hpam_operator
+      loop_control:
+        label: "{{ item }}"
+
     - name: "HPAM : paramètres obligatoires"
       ansible.builtin.assert:
         that:
@@ -50,7 +71,7 @@
         method: GET
         use_gssapi: true
         validate_certs: true
-        ca_path: "{{ hpam_ca_path if (hpam_ca_path | length) > 0 else omit }}"
+        ca_path: "{{ _hpam_ca_path if (_hpam_ca_path | length) > 0 else omit }}"
         return_content: true
       register: _hpam_api_key
       # no_log masque la réponse (clé d'API) ; failed_when: false pour que l'assertion
@@ -78,7 +99,11 @@
         _hpam_auth_header: >-
           {{ 'PS-Auth key=' ~ _hpam_api_key.json.Value ~ '; runas=' ~ hpam_operator ~ '@'
              ~ hpam_run_as_domain ~ ';'
-             ~ ((' pwd=[' ~ hpam_run_as_password ~ '];') if (hpam_run_as_password | length) > 0 else '') }}
+             ~ ((' pwd=[' ~ _pwd ~ '];') if (_pwd | length) > 0 else '') }}
+      vars:
+        # null (clé YAML sans valeur) = non transmis, comme "". Sans ce default(…, true),
+        # `None | length` échouait ici, sous no_log : seul « censored » s'affichait.
+        _pwd: "{{ hpam_run_as_password | default('', true) | string }}"
       no_log: true
 
     # Tout ce qui suit la connexion est dans un bloc : la section always garantit la
@@ -92,7 +117,7 @@
             headers:
               Authorization: "{{ _hpam_auth_header }}"
             validate_certs: true
-            ca_path: "{{ hpam_ca_path if (hpam_ca_path | length) > 0 else omit }}"
+            ca_path: "{{ _hpam_ca_path if (_hpam_ca_path | length) > 0 else omit }}"
             status_code: [200, 201]
           register: _hpam_signin
           failed_when: false   # cause affichée par l'assertion suivante (msg/status sans secret)
@@ -126,7 +151,7 @@
               Authorization: "{{ _hpam_auth_header }}"
               Cookie: "{{ _hpam_signin.cookies_string }}"
             validate_certs: true
-            ca_path: "{{ hpam_ca_path if (hpam_ca_path | length) > 0 else omit }}"
+            ca_path: "{{ _hpam_ca_path if (_hpam_ca_path | length) > 0 else omit }}"
             return_content: true
           register: _hpam_search
           failed_when: false   # cause affichée par l'assertion suivante (msg/status sans secret)
@@ -173,7 +198,7 @@
               Authorization: "{{ _hpam_auth_header }}"
               Cookie: "{{ _hpam_signin.cookies_string }}"
             validate_certs: true
-            ca_path: "{{ hpam_ca_path if (hpam_ca_path | length) > 0 else omit }}"
+            ca_path: "{{ _hpam_ca_path if (_hpam_ca_path | length) > 0 else omit }}"
             return_content: true
           register: _hpam_details
           failed_when: false   # cause affichée par l'assertion suivante (msg/status sans secret)
@@ -208,7 +233,7 @@
               Authorization: "{{ _hpam_auth_header }}"
               Cookie: "{{ _hpam_signin.cookies_string }}"
             validate_certs: true
-            ca_path: "{{ hpam_ca_path if (hpam_ca_path | length) > 0 else omit }}"
+            ca_path: "{{ _hpam_ca_path if (_hpam_ca_path | length) > 0 else omit }}"
             status_code: [200, 204]
           when:
             - _hpam_signin.cookies_string is defined
