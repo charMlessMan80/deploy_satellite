@@ -56,6 +56,10 @@ test-site-vars: ## Variables du site : 99-site.yml ignoré, prod et qual sans di
 test-history: ## Aucune valeur réelle dans l'arbre ni l'historique (liste locale)
 	@$(RUN_IN_CONTAINER) tests/test_history_clean.sh
 
+.PHONY: test-run-wrapper
+test-run-wrapper: ## run.sh transmet toutes les options (dont -K) depuis la racine
+	@$(RUN_IN_CONTAINER) tests/test_run_wrapper.sh
+
 .PHONY: test-blocking
 test-blocking: ## Preuve que preflight en pre_tasks bloque la section roles:
 	@$(RUN_IN_CONTAINER) tests/test_pretask_blocking.sh
@@ -68,22 +72,24 @@ lint: ## Gate statique : yamllint + ansible-lint + syntax-check
 test: ## Lance TOUTES les suites obligatoires (ROUGE si une suite manque)
 	@$(RUN_IN_CONTAINER)
 
+# Options supplémentaires transmises à ansible-playbook : `make preflight-qual ARGS=-K` (compte
+# sans sudo sans mot de passe sur la cible).
 .PHONY: preflight-qual
 preflight-qual: ## Pré-vol qualification (via run.sh, depuis la racine)
-	@./run.sh playbooks/preflight.yml -i inventory/qual.yml
+	@./run.sh playbooks/preflight.yml -i inventory/qual.yml $(ARGS)
 
 .PHONY: preflight-prod
 preflight-prod: ## Pré-vol production (via run.sh, depuis la racine)
-	@./run.sh playbooks/preflight.yml -i inventory/prod.yml
+	@./run.sh playbooks/preflight.yml -i inventory/prod.yml $(ARGS)
 
 .PHONY: storage-qual
 storage-qual: ## Stockage qualification : SIMULATION (exécution : voir docs/FIRST-DEPLOY.md)
-	@./run.sh playbooks/storage.yml -i inventory/qual.yml
+	@./run.sh playbooks/storage.yml -i inventory/qual.yml $(ARGS)
 
 .PHONY: deploy-qual
 deploy-qual: ## Déploiement qualification (greenfield, via run.sh)
-	@./run.sh playbooks/deploy_satellite.yml -i inventory/qual.yml
+	@./run.sh playbooks/deploy_satellite.yml -i inventory/qual.yml $(ARGS)
 
 .PHONY: deploy-prod
 deploy-prod: ## Déploiement production (greenfield, via run.sh)
-	@./run.sh playbooks/deploy_satellite.yml -i inventory/prod.yml
+	@./run.sh playbooks/deploy_satellite.yml -i inventory/prod.yml $(ARGS)

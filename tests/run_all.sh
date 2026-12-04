@@ -28,6 +28,7 @@ REQUIRED_SUITES=(
   tests/test_hpam_read.sh
   tests/test_storage.sh
   tests/test_pretask_blocking.sh
+  tests/test_run_wrapper.sh
   tests/test_no_secrets.sh
   tests/test_no_devpaths.sh
   tests/test_history_clean.sh

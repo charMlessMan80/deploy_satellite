@@ -3,9 +3,20 @@
 # modification de la cible. Le même rôle est appelé en pre_tasks de deploy_satellite.yml :
 # un garde-fou qu'on peut oublier de lancer n'est pas un garde-fou. Ce playbook sert à
 # valider une cible avant de déclencher le déploiement.
+#
+# Élévation : sans sudo sans mot de passe sur la cible, lancer avec -K. gather_facts: false
+# et collecte explicite APRÈS check_become, pour que l'absence d'élévation échoue tôt et
+# avec la marche à suivre, pas comme une erreur sudo brute.
 - name: "Pré-vol Satellite (lecture seule, tous contrôles bloquants sauf le débit disque)"
   hosts: all
-  gather_facts: true
+  gather_facts: false
   become: true
+  pre_tasks:
+    - name: "Élévation de privilèges disponible (avant la collecte des faits, qui passe par sudo)"
+      ansible.builtin.import_role:
+        name: preflight
+        tasks_from: check_become
+    - name: "Collecte des faits"
+      ansible.builtin.setup:
   roles:
     - preflight

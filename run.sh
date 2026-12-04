@@ -6,6 +6,10 @@
 # Usage : ./run.sh playbooks/preflight.yml -i inventory/qual.yml
 #         ./run.sh playbooks/deploy_satellite.yml -i inventory/prod.yml
 #
+# Toute option supplémentaire est transmise TELLE QUELLE à ansible-playbook, en particulier
+# -K (--ask-become-pass) quand le compte n'a pas sudo sans mot de passe sur la cible :
+#   ./run.sh playbooks/preflight.yml -i inventory/qual.yml -K
+#
 # On force -i explicitement : aucun inventaire par défaut, pour ne jamais toucher la prod
 # par accident.
 set -euo pipefail

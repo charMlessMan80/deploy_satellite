@@ -9,6 +9,13 @@ Règles qui ne changent pas :
 - On déploie **la qualification d'abord, la production ensuite**. On ne touche la prod qu'une
   fois la qualif validée de bout en bout.
 - L'inventaire est **toujours explicite** (`-i inventory/qual.yml` ou `inventory/prod.yml`).
+- ⚠️ **Élévation** : si le compte qui lance n'a pas sudo sans mot de passe sur la cible,
+  ajouter **`-K`** à **chacun des trois playbooks** — `preflight.yml`, `storage.yml`,
+  `deploy_satellite.yml` — par exemple
+  `./run.sh playbooks/preflight.yml -i inventory/qual.yml -K` (ou `make preflight-qual ARGS=-K`).
+  `run.sh` transmet toutes les options à `ansible-playbook`. Sans `-K`, le playbook échoue
+  dès sa première tâche (`check_become`), avant la collecte des faits, en disant d'ajouter
+  `-K` ; « Incorrect sudo password » = mot de passe du compte **sur la cible**.
 
 > Convention : ⚠️ = point critique, 🔎 = preuve à produire, 🧩 = `# À VÉRIFIER` du code à
 > confirmer contre la vraie version 6.19 **avant la prod**.

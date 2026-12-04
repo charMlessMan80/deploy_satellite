@@ -23,6 +23,17 @@ Ce contrat est rendu **exécutable**, pas seulement documenté :
 - Le rôle **`preflight`** échoue tôt, avec un message explicite, si le CWD n'est pas la
   racine (protège les invocations directes qui contournent `run.sh`).
 
+**Élévation de privilèges** : les trois playbooks (`preflight.yml`, `storage.yml`,
+`deploy_satellite.yml`) s'exécutent en `become`. Si le compte qui les lance n'a pas sudo sans
+mot de passe sur la cible, ajoute **`-K`** (`--ask-become-pass`) — `run.sh` transmet toutes
+les options à `ansible-playbook` telles quelles, `make` via `ARGS=-K` :
+```bash
+./run.sh playbooks/preflight.yml -i inventory/qual.yml -K
+make preflight-qual ARGS=-K
+```
+Sans moyen d'élévation, chaque playbook échoue **dès sa première tâche**, avant la collecte des
+faits, avec un message qui dit d'ajouter `-K` (`preflight/check_become`).
+
 L'inventaire est **toujours explicite** (`-i inventory/prod.yml` ou `inventory/qual.yml`) :
 aucun inventaire par défaut, pour ne jamais toucher la production par accident.
 

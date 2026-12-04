@@ -15,7 +15,8 @@ le poste, ou avec un autre ansible-core, une suite **refuse** de tourner
 make test                  # toutes les suites obligatoires (tests/run_all.sh, en conteneur)
 make test-preflight        # une suite ; aussi : test-certificates, test-subscription,
                            # test-installer, test-post-checks, test-hpam, test-storage,
-                           # test-site-vars, test-history, test-vars, test-blocking
+                           # test-site-vars, test-history, test-vars, test-blocking,
+                           # test-run-wrapper
 bash tests/run_in_container.sh tests/test_x.sh   # équivalent direct
 make lint                  # yamllint + ansible-lint + syntax-check (sur le poste)
 ```
@@ -33,6 +34,7 @@ sautés. Le tableau dit explicitement ce qui est couvert.
 
 | Contrôle | Testé positif | Testé négatif | Non couvert — pourquoi |
 |---|:---:|:---:|---|
+| `check_become` (élévation, en tête des 3 playbooks, avant la collecte des faits) | oui (stub `sudo-ok`) | oui (stub `sudo-password-required` : échec en tête des 3 vrais playbooks, message `-K`, aucune autre tâche) | Vrai sudo et vrai « Missing sudo password » (SSH) : sur la VM. `ansible_become_user=daemon` dans le test : en connexion locale, Ansible saute `become` si l'utilisateur courant est déjà la cible. |
 | `check_cwd` (racine)    | oui (happy path) | non¹ | ¹ Le mauvais CWD casse avant le rôle (« rôle introuvable ») ; l'assertion couvre les cas où le rôle est trouvé mais le CWD faux. |
 | `guard_simulate`        | oui (happy path) | oui (`simulate=true` sur `prod.yml`) | — |
 | `check_hpam_tls` (TLS vérifié vers l'instance HPAM désignée et le service de clé d'API) | oui (faux HPAM, AC de test) | oui (AC non fournie → adresse de l'instance nommée ; service de clé injoignable → son adresse nommée) | Vraie AC interne, vrais serveurs P et Q : sur le seed. |
@@ -48,6 +50,13 @@ sautés. Le tableau dit explicitement ce qui est couvert.
 | `check_selinux_crypto`  | non | non | Sauté sous `simulate`. SELinux non exposé dans un conteneur comme sur une VM. |
 | `check_placeholders` (vars + secrets vault) | oui | oui (`<<...>>` sur une var ET sur un secret vault) | — |
 | `check_disk_throughput` | non | n/a | Avertissement, jamais bloquant. Sauté sous `simulate`. |
+
+### `run.sh` (`tests/test_run_wrapper.sh`, faux `ansible-playbook` qui journalise)
+
+| Cas | Testé positif | Testé négatif | Non couvert — pourquoi |
+|---|:---:|:---:|---|
+| options transmises telles quelles (`-K`, `--check`, `-e` à espaces, `-vv`) | oui | — | — |
+| lancement depuis la racine, appel depuis un autre répertoire | oui | — | — |
 
 ### Rôle `certificates` (PFX factices de `tests/gen_test_certs.sh`, faux HPAM)
 

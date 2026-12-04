@@ -1,0 +1,42 @@
+---
+# Élévation de privilèges disponible sur la cible, vérifiée AVANT la collecte des faits.
+# Les trois playbooks tournent en become: true ; le compte qui les lance n'a pas forcément
+# sudo sans mot de passe (constaté sur la qualification : -K requis). Sans ce contrôle,
+# l'échec arrive comme une erreur sudo brute (« Missing sudo password », MODULE FAILURE),
+# là où une tâche demande root pour la première fois. Ici : tôt, et avec la marche à suivre.
+#
+# Importé en TÊTE de pre_tasks par playbooks/{preflight,deploy_satellite,storage}.yml, qui
+# collectent les faits ENSUITE (gather_facts: false + setup explicite) : la collecte des
+# faits elle-même passe par sudo.
+- name: "Élévation de privilèges sur la cible"
+  block:
+    - name: "Élévation : sudo vers root"
+      ansible.builtin.command: id -u
+      become: true
+      changed_when: false
+      check_mode: false   # lecture seule (id -u) : doit aussi tourner en --check
+      register: _preflight_become
+
+    - name: "Élévation : root effectif"
+      ansible.builtin.assert:
+        that: _preflight_become.stdout | trim == '0'
+        fail_msg: >-
+          Les tâches s'exécutent avec l'UID {{ _preflight_become.stdout | trim }}, pas root :
+          l'élévation est désactivée (ansible_become=false ?). Les playbooks de ce dépôt
+          l'exigent.
+        success_msg: "Élévation de privilèges : OK (root)."
+        quiet: true
+  rescue:
+    - name: "Élévation : échec expliqué"
+      ansible.builtin.fail:
+        msg: >-
+          Élévation de privilèges impossible sur {{ inventory_hostname }} :
+          {{ (ansible_failed_result.msg | default('?') | string | trim).splitlines() | first | default('?') }}
+          {{ ('(' ~ ((ansible_failed_result.module_stderr | default('') | string | trim).splitlines()
+                    | first) ~ ')') if (ansible_failed_result.module_stderr | default('') | string | trim)
+             else '' }}.
+          Le compte qui lance le playbook n'a pas sudo sans mot de passe sur la cible :
+          relance avec -K (--ask-become-pass), par exemple
+          « ./run.sh playbooks/preflight.yml -i inventory/qual.yml -K ». Mot de passe saisi
+          mais refusé → « Incorrect sudo password » : c'est le mot de passe du compte sur la
+          cible. Rien n'a été modifié.

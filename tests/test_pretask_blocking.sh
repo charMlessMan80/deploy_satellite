@@ -7,6 +7,9 @@
 # Structure IDENTIQUE à deploy_satellite.yml (import_role preflight en pre_tasks +
 # any_errors_fatal), mais les vrais rôles sont remplacés par un marqueur inoffensif : on
 # prouve le MÉCANISME sans risquer de muter le poste (os_prep ne tourne jamais ici).
+#
+# Prouve aussi que l'élévation (check_become) est vérifiée en tête des TROIS vrais playbooks,
+# avant la collecte des faits : sans -K, échec immédiat et explicite (stubs sudo-*).
 set -uo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -61,6 +64,37 @@ if [[ ${rc} -eq 0 && -e "${SENTINEL}" ]]; then
   echo "OK  : preflight OK -> le marqueur tourne (le test est significatif)"
 else
   echo "KO  : preflight OK (rc=${rc}) mais le marqueur n'a pas tourné"
+  fails=$((fails + 1))
+fi
+
+# 3) Élévation (check_become) en TÊTE des trois VRAIS playbooks, avant la collecte des faits :
+#    sudo qui exige un mot de passe (stub, lancement sans -K) -> échec clair qui dit -K, et
+#    ni collecte des faits ni aucune autre tâche.
+#    ansible_become_user=daemon : en connexion locale, Ansible SAUTE become quand l'utilisateur
+#    courant est déjà l'utilisateur cible (root dans le conteneur) ; sans cela, le stub ne
+#    serait jamais appelé et le test passerait pour une mauvaise raison.
+BECOME=(-e ansible_become_user=daemon)
+for pb in preflight storage deploy_satellite; do
+  out="$(ansible-playbook "playbooks/${pb}.yml" -e "${VM_FACTS}" -i "${CONTAINER}" -e ansible_connection=local \
+    "${BECOME[@]}" -e ansible_become_exe="${REPO_ROOT}/tests/stubs/sudo-password-required" 2>&1)"; rc=$?
+  if [[ ${rc} -ne 0 ]] && grep -qF "Élévation de privilèges impossible sur satellite-test" <<<"${out}" \
+     && grep -qF "sudo: a password is required" <<<"${out}" \
+     && grep -qF "relance avec -K (--ask-become-pass)" <<<"${out}" \
+     && ! grep -qF "TASK [Collecte des faits]" <<<"${out}" \
+     && [[ "$(grep -c '^TASK \[' <<<"${out}")" -eq 2 ]]; then
+    echo "OK  : playbooks/${pb}.yml sans élévation -> échec en tête, message -K, aucune autre tâche"
+  else
+    echo "KO  : playbooks/${pb}.yml sans élévation (rc=${rc})"; grep -E '^TASK|msg' <<<"${out}" | head -6
+    fails=$((fails + 1))
+  fi
+done
+# 3-bis) Contrôle positif : élévation accordée -> check_become passe, les faits sont collectés.
+out="$(ansible-playbook playbooks/preflight.yml -v -e "${VM_FACTS}" -i "${CONTAINER}" -e ansible_connection=local \
+  "${BECOME[@]}" -e ansible_become_exe="${REPO_ROOT}/tests/stubs/sudo-ok" 2>&1)"
+if grep -qF "Élévation de privilèges : OK (root)." <<<"${out}" && grep -qF "TASK [Collecte des faits]" <<<"${out}"; then
+  echo "OK  : élévation accordée -> contrôle passé, collecte des faits ensuite (le test est significatif)"
+else
+  echo "KO  : élévation accordée mais contrôle non passé"; grep -E '^TASK|msg' <<<"${out}" | head -6
   fails=$((fails + 1))
 fi
 

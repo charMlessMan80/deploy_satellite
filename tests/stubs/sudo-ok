@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# STUB de sudo (ansible_become_exe) pour le harnais : élévation accordée. Le conteneur
+# tourne déjà en root et n'a pas sudo : on retire les options de sudo (-u/-p/-g prennent un
+# argument) et on exécute la commande telle quelle.
+while [[ $# -gt 0 && "$1" == -* ]]; do
+  case "$1" in
+    -u|-p|-g) shift 2 ;;
+    *) shift ;;
+  esac
+done
+exec "$@"

@@ -9,18 +9,26 @@
 #   EXÉCUTION — confirmation EXPLICITE en ligne de commande (jamais dans un fichier),
 #   qui retape la cible et le disque :
 #     ./run.sh playbooks/storage.yml -i inventory/qual.yml -e storage_confirm=<hôte>:<disque>
+#   Ajouter -K si le compte n'a pas sudo sans mot de passe sur la cible (vérifié en tête).
 #
 # Idempotent : relancé sur un disque déjà préparé par ce rôle, il ne change rien. Sur TOUT
 # autre état non vierge, il refuse sans rien toucher (CLAUDE.md, règle 1).
 - name: "Stockage dédié Satellite (disque de données → LVM + XFS)"
   hosts: all
-  gather_facts: true
+  # Faits collectés explicitement APRÈS check_become (la collecte passe par sudo).
+  gather_facts: false
   become: true
   any_errors_fatal: true
 
-  # Garde-fous du preflight réutilisés (mêmes fichiers, pas de copie) : racine du dépôt,
-  # simulate interdit hors harnais, bon seed.
+  # Garde-fous du preflight réutilisés (mêmes fichiers, pas de copie) : élévation, racine du
+  # dépôt, simulate interdit hors harnais, bon seed.
   pre_tasks:
+    - name: "Élévation de privilèges disponible (avant la collecte des faits, qui passe par sudo)"
+      ansible.builtin.import_role:
+        name: preflight
+        tasks_from: check_become
+    - name: "Collecte des faits"
+      ansible.builtin.setup:
     - name: "Garde-fou : invocation depuis la racine du dépôt"
       ansible.builtin.import_role:
         name: preflight

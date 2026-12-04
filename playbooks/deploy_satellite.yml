@@ -3,6 +3,7 @@
 # ./run.sh, en désignant explicitement un inventaire (qualif d'abord, prod ensuite) :
 #   ./run.sh playbooks/deploy_satellite.yml -i inventory/qual.yml
 #   ./run.sh playbooks/deploy_satellite.yml -i inventory/prod.yml
+# Ajouter -K si le compte n'a pas sudo sans mot de passe sur la cible (vérifié en tête).
 #
 # NON IDEMPOTENT PAR CONCEPTION : un second run complet échoue VOLONTAIREMENT à
 # preflight/check_pristine (VM déjà installée). Ce n'est pas un bug — c'est la sécurité qui
@@ -13,7 +14,8 @@
 # condition qui mériterait un `when` complexe appartient à un rôle, pas à ce fichier.
 - name: "Déploiement Red Hat Satellite 6.19 (greenfield, one-shot)"
   hosts: all
-  gather_facts: true
+  # Faits collectés explicitement APRÈS check_become (la collecte passe par sudo).
+  gather_facts: false
   become: true
   # Sur un déploiement d'infrastructure, un échec partiel entre les deux Satellite est pire
   # qu'un arrêt net : au premier problème, on stoppe tout.
@@ -22,6 +24,12 @@
   # preflight en pre_tasks (PAS en premier rôle) : s'il échoue, aucun rôle ne tourne —
   # garantie plus forte qu'un rôle en tête de liste.
   pre_tasks:
+    - name: "Élévation de privilèges disponible (avant la collecte des faits, qui passe par sudo)"
+      ansible.builtin.import_role:
+        name: preflight
+        tasks_from: check_become
+    - name: "Collecte des faits"
+      ansible.builtin.setup:
     - name: "Pré-vol bloquant (prérequis vérifiés avant toute modification)"
       ansible.builtin.import_role:
         name: preflight
