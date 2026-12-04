@@ -6,6 +6,8 @@
 # satellite_fqdn: "satellite-qual.example.com"        # nom RÉEL du serveur (A + PTR), jamais l'alias
 # satellite_alias: "satellite-qual-alias.example.org" # nom supplémentaire, présent dans le SAN
 # expected_seed: "seed-qual.example.com"              # `hostname -f` du seed de cet environnement
+# hpam_environment_code: ""   # OBLIGATOIRE, "P" ou "Q" : instance HPAM qui DÉTIENT les secrets de ce
+#                             # serveur, indépendante de l'environnement cible (à vérifier dans HPAM)
 # satellite_pfx_path: "/home/compte/certs/satellite/serveur.pfx"  # compte courant, 0600, dossier 0700
 # satellite_pfx_password_hpam_title: "titre complet et exact du secret"
 # satellite_pfx_password_hpam_folder: 'dossier\sous-dossier'

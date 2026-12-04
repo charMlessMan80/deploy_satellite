@@ -190,6 +190,12 @@ fi
 assert_fail "check_site_vars refuse l'URL HPAM vide de l'environnement" \
   "« hpam_base_url_qa » est vide" \
   -i "${CONTAINER}" -e ansible_connection=local -e "hpam_base_url_qa=''"
+assert_fail "check_site_vars refuse un code d'instance HPAM vide (aucun défaut versionné)" \
+  "« hpam_environment_code » est vide" \
+  -i "${CONTAINER}" -e ansible_connection=local -e "hpam_environment_code=''"
+assert_fail "check_site_vars refuse un code d'instance HPAM hors P/Q" \
+  "hpam_environment_code = « q » : valeurs admises P ou Q" \
+  -i "${CONTAINER}" -e ansible_connection=local -e hpam_environment_code=q
 assert_fail "check_site_vars refuse un seed attendu vide" \
   "« expected_seed » est vide" \
   -i "${CONTAINER}" -e ansible_connection=local -e "expected_seed=''"

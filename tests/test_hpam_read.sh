@@ -3,7 +3,8 @@
 #   positifs : réponse en liste, réponse en objet seul ; secret jamais affiché (-vvv) ;
 #              déconnexion toujours appelée ; dossier avec antislash correctement encodé.
 #   négatifs : titre ambigu (2), préfixe seulement (0), aucun (0), mot de passe vide,
-#              AC non fournie (vérification TLS active), paramètres manquants.
+#              AC non fournie (vérification TLS active), paramètres manquants, 401 à la
+#              connexion (mauvaise instance : piste hpam_environment_code).
 set -uo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -86,6 +87,9 @@ assert_fail "titre inconnu -> 0 correspondance" "0 secret(s) de titre exactement
 assert_fail "mot de passe vide -> échec" "mot de passe vide ou illisible" -e t=empty-pass
 assert_fail "AC non fournie -> la vérification TLS refuse le faux serveur" "CERTIFICATE_VERIFY_FAILED" \
   -e t=satellite-test-secret -e hpam_ca_path=''
+assert_fail "401 à l'ouverture de session -> piste hpam_environment_code" \
+  "la clé d'API a été obtenue mais l'instance la refuse : vérifie hpam_environment_code (instance HPAM, indépendante de l'environnement cible)" \
+  -e t=satellite-test-secret -e hpam_base_url_qa=https://localhost:18443/refuse/api/public/v3
 assert_fail "titre vide -> paramètre manquant" "paramètre manquant" -e t=''
 assert_fail "code d'environnement inconnu -> paramètre manquant" "paramètre manquant" \
   -e t=satellite-test-secret -e hpam_environment_code=X

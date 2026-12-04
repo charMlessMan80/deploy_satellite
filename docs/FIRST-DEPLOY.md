@@ -33,6 +33,11 @@ préparé.
 3. **Variables du site** : `inventory/group_vars/{all,satellite_qual}/99-site.yml` copiés
    des `99-site.yml.example`, décommentés, renseignés (fichiers ignorés par git, jamais
    commis). 🔎 le preflight liste toute variable obligatoire restée vide (`check_site_vars`).
+   ⚠️ **`hpam_environment_code`** (`P` ou `Q`, obligatoire, aucune valeur par défaut) désigne
+   l'**instance HPAM qui détient les secrets de ce serveur**, pas l'environnement du serveur :
+   un serveur de qualification n'a pas forcément ses secrets dans l'instance `Q`. 🔎 le
+   vérifier dans HPAM avant de renseigner. Symptôme d'une erreur : clé d'API obtenue, puis
+   **401 à l'ouverture de session** (le message du rôle `hpam_read` le rappelle).
 4. **DNS dans l'AD** : enregistrement A **et** PTR pour le FQDN.
    🔎 `getent ahostsv4 <fqdn>` puis `getent hosts <ip>` → le PTR renvoie le FQDN.
 5. **Disque de données** présent (vierge) — préparé à l'étape 1-bis — : `/var/lib/pulp` et

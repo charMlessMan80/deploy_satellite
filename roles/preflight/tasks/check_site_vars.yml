@@ -12,8 +12,29 @@
       inventory/group_vars/<groupe>/99-site.yml (jamais commis ; modèle :
       99-site.yml.example dans le même dossier).
     quiet: true
-  loop: >-
-    {{ preflight_required_site_vars
-       + [('hpam_base_url_qa' if (hpam_environment_code | default('')) == 'Q' else 'hpam_base_url_prod')] }}
+  loop: "{{ preflight_required_site_vars }}"
+  loop_control:
+    label: "{{ item }}"
+
+# Le code désigne l'INSTANCE HPAM qui détient les secrets, pas l'environnement du serveur :
+# aucune valeur n'est déduite de l'inventaire. L'hypothèse « environnement → instance »,
+# autrefois versionnée, s'est révélée fausse au premier run réel (401 sans indice).
+- name: "Instance HPAM désignée (P ou Q)"
+  ansible.builtin.assert:
+    that: hpam_environment_code in ['P', 'Q']
+    fail_msg: >-
+      hpam_environment_code = « {{ hpam_environment_code }} » : valeurs admises P ou Q. Il
+      désigne l'instance HPAM qui détient les secrets de ce serveur (P → hpam_base_url_prod,
+      Q → hpam_base_url_qa), indépendamment de l'environnement cible.
+    quiet: true
+
+- name: "URL de l'instance HPAM désignée renseignée"
+  ansible.builtin.assert:
+    that: (lookup('vars', item, default='') | string | trim | length) > 0
+    fail_msg: >-
+      « {{ item }} » est vide ou absente (instance HPAM « {{ hpam_environment_code }} »).
+      Renseigne-la dans inventory/group_vars/<groupe>/99-site.yml.
+    quiet: true
+  loop: "{{ ['hpam_base_url_qa' if hpam_environment_code == 'Q' else 'hpam_base_url_prod'] }}"
   loop_control:
     label: "{{ item }}"

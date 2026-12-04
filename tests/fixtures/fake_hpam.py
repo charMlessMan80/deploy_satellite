@@ -10,6 +10,8 @@ Ne renvoie que des secrets FACTICES. Comportement piloté par le titre demandé 
   empty-pass             -> 1 secret exact au mot de passe vide
   satellite-test-pfx     -> mot de passe des PFX de test
   autre                  -> aucun résultat
+Instance « qui refuse » : préfixe /refuse/ devant /api/public/v3 → 401 à l'ouverture de
+session (clé d'API pourtant obtenue), comme une mauvaise instance HPAM (hpam_environment_code).
 Chaque requête est journalisée (méthode + chemin) dans LOG, pour vérifier la déconnexion.
 """
 import json
@@ -74,6 +76,8 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):  # noqa: N802
         self._log()
         path = urlparse(self.path).path
+        if path == "/refuse/api/public/v3/Auth/SignAppin":
+            return self._json({"error": "Unauthorized"}, status=401)
         if path == "/api/public/v3/Auth/SignAppin":
             return self._json({"UserId": 42}, cookie=True)
         if path == "/api/public/v3/Auth/Signout":

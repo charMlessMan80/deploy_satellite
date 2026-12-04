@@ -8,9 +8,12 @@
 # de test satellite_test (tests/test_vars_symmetry.sh).
 env_name: prod
 
-# Instance HPAM qui détient les secrets de cet environnement (Q ou P). À VÉRIFIER : les
-# secrets Satellite de production sont-ils bien dans l'instance HPAM de production ?
-hpam_environment_code: "P"
+# Instance HPAM à interroger (P ou Q) : celle qui DÉTIENT les secrets de ce serveur. Elle
+# est INDÉPENDANTE de l'environnement cible : un serveur de qualification n'a pas forcément
+# ses secrets dans l'instance Q. Variable du site OBLIGATOIRE (99-site.yml), aucune
+# valeur par défaut versionnée : une hypothèse fausse ici donne une clé d'API valide puis un
+# 401 à l'ouverture de session, sans autre indice.
+hpam_environment_code: ""
 
 # FQDN du serveur (nom réel, jamais l'alias) : connexion (ansible_host), DNS A + PTR, SAN du
 # certificat. Source de vérité unique.

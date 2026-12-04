@@ -19,8 +19,10 @@ hpam_run_as_password: ""
 # il n'existe volontairement aucune variable pour passer validate_certs à false.
 hpam_ca_path: ""
 
-# URL de base selon l'instance HPAM de l'environnement (Q = qualif, P = production), comme
-# dans rhel_post_install. Code inconnu → chaîne vide → l'assertion d'entrée échoue.
+# URL de base de l'instance HPAM désignée par hpam_environment_code (variable du site) :
+# Q → hpam_base_url_qa, P → hpam_base_url_prod, comme dans rhel_post_install. Le code
+# désigne l'instance qui détient le secret, PAS l'environnement du serveur cible. Code
+# inconnu → chaîne vide → l'assertion d'entrée échoue.
 _hpam_base_url: >-
   {{ (hpam_base_url_qa | default('')) if (hpam_environment_code | default('')) == 'Q'
      else ((hpam_base_url_prod | default('')) if (hpam_environment_code | default('')) == 'P' else '') }}

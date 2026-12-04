@@ -105,9 +105,15 @@
               - _hpam_signin.json is defined
               - _hpam_signin.json.UserId is defined
               - (_hpam_signin.json.UserId | string | length) > 0
+            # Un 401 ici, après une clé d'API obtenue, vient presque toujours de la mauvaise
+            # instance : la clé est valide, mais pas pour l'instance interrogée.
             fail_msg: >-
               HPAM ({{ hpam_read_purpose }}) : connexion refusée (statut
               {{ _hpam_signin.status | default('?') }} : {{ _hpam_signin.msg | default('') }}).
+              {{ ("Piste : la clé d'API a été obtenue mais l'instance la refuse : vérifie "
+                  ~ "hpam_environment_code (instance HPAM, indépendante de l'environnement "
+                  ~ "cible). Actuellement « " ~ hpam_environment_code ~ " » → " ~ _hpam_base_url ~ ".")
+                 if (_hpam_signin.status | default(-1)) == 401 else '' }}
             quiet: true
 
         - name: "HPAM : recherche du secret par titre et dossier"

@@ -43,7 +43,9 @@ rhsm_org_id: "{{ vault_rhsm_org_id }}"
 
 # HPAM (BeyondTrust Password Safe), lu depuis le nœud de contrôle par le rôle hpam_read.
 # Mêmes noms que dans rhel_post_install. Vides ici : valeurs du site hors du dépôt public.
-# L'instance (qualif ou prod) est choisie par hpam_environment_code, défini par environnement.
+# L'instance (P ou Q) est choisie par hpam_environment_code, variable du site de chaque
+# environnement (99-site.yml) : elle désigne l'instance qui détient les secrets, pas
+# l'environnement du serveur.
 hpam_base_url_qa: ""
 hpam_base_url_prod: ""
 hpam_api_key_service_url: ""
