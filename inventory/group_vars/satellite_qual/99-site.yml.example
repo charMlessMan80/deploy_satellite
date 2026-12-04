@@ -1,7 +1,9 @@
 # Modèle de 99-site.yml — groupe satellite_qual (QUALIFICATION).
 # Copier en 99-site.yml DANS CE DOSSIER, sur le seed uniquement (fichier ignoré par git),
 # puis décommenter et renseigner. Aucune valeur réelle ici : le dépôt est public.
-# Valeur contenant un antislash (dossier HPAM) : guillemets SIMPLES.
+# Dossier HPAM : forme 'domaine\NomDuCoffre' (préfixe de domaine OBLIGATOIRE, pas le nom du
+# coffre seul), en guillemets SIMPLES (en doubles, YAML lit « \N » comme un échappement).
+# Exemple fictif : 'EXEMPLE\CoffreSatellite'.
 #
 # satellite_fqdn: "satellite-qual.example.com"        # nom RÉEL du serveur (A + PTR), jamais l'alias
 # satellite_alias: "satellite-qual-alias.example.org" # nom supplémentaire, présent dans le SAN
@@ -10,9 +12,9 @@
 #                             # serveur, indépendante de l'environnement cible (à vérifier dans HPAM)
 # satellite_pfx_path: "/home/compte/certs/satellite/serveur.pfx"  # compte courant, 0600, dossier 0700
 # satellite_pfx_password_hpam_title: "titre complet et exact du secret"
-# satellite_pfx_password_hpam_folder: 'dossier\sous-dossier'
+# satellite_pfx_password_hpam_folder: 'EXEMPLE\CoffreSatellite'      # domaine\NomDuCoffre
 # satellite_admin_password_hpam_title: "titre complet et exact du secret admin"
-# satellite_admin_password_hpam_folder: 'dossier\\sous-dossier'
+# satellite_admin_password_hpam_folder: 'EXEMPLE\CoffreSatellite'    # domaine\NomDuCoffre
 # satellite_initial_organization: "Organisation"       # libellé dérivé DÉFINITIF (affiché par le preflight)
 # satellite_initial_location: "Emplacement"
 # storage_device: "/dev/sdX"   # disque de données ENTIER et vierge (playbooks/storage.yml) — vérifier avec lsblk

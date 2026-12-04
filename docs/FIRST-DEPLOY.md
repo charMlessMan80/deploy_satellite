@@ -23,6 +23,11 @@ préparé.
 1. **PFX de la PKI déposé hors dépôt** sur le seed, au chemin `satellite_pfx_path` : fichier
    du compte qui lance le playbook, `chmod 0600`, dans un répertoire `chmod 0700`. Son mot de
    passe est dans HPAM (titre complet exact et dossier : `satellite_pfx_password_hpam_*`).
+   ⚠️ Le **dossier** a la forme `'domaine\NomDuCoffre'` (exemple fictif :
+   `'EXEMPLE\CoffreSatellite'`), **pas** le nom du coffre seul, en guillemets simples dans
+   `99-site.yml`. Même forme pour `satellite_admin_password_hpam_folder`. Une recherche à 0
+   résultat signale les trois causes connues : préfixe de domaine absent, titre incomplet,
+   coffre non accessible à l'opérateur.
    🔎 le preflight lit le PFX en mémoire et vérifie SAN (FQDN **et** alias), clé, chaîne
    intermédiaire + racine, validité ; il **signale** un PFX à l'ancien format (`-legacy`).
    🔎 ticket Kerberos valide sur le seed (`klist`) pour la lecture HPAM.

@@ -185,10 +185,18 @@
             fail_msg: >-
               HPAM ({{ hpam_read_purpose }}) : {{ _hpam_match_ids | length }} secret(s) de titre
               exactement égal à celui demandé dans le dossier demandé (attendu : 1).
-              {{ 'Vérifie le titre complet (pas un préfixe) et le dossier.'
+              {{ ("Pistes : dossier sans préfixe de domaine (forme attendue 'domaine" ~ _bs
+                  ~ "NomDuCoffre', reçu « " ~ hpam_read_folder_path ~ " »"
+                  ~ (", sans aucun antislash" if _bs not in hpam_read_folder_path else '')
+                  ~ ") ; titre incomplet (le titre COMPLET est exigé, pas un préfixe) ; ou coffre "
+                  ~ "non accessible à l'opérateur " ~ hpam_operator ~ ".")
                  if (_hpam_match_ids | length) == 0
                  else 'Titre ambigu : Id ' ~ (_hpam_match_ids | join(', ')) ~ '. Lève l’ambiguïté dans HPAM.' }}
             quiet: true
+          vars:
+            # Antislash construit, pas écrit : en ansible-core 2.14, '\\' dans une chaîne Jinja
+            # d'un bloc YAML reste DEUX caractères (piège d'échappement déjà rencontré).
+            _bs: "{{ '%c' | format(92) }}"
 
         - name: "HPAM : détail du secret"
           ansible.builtin.uri:

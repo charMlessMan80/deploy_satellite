@@ -29,11 +29,13 @@ satellite_alias: ""
 # valeur par défaut : vide ici, valeur du site hors du dépôt public.
 satellite_pfx_path: ""
 
-# Secret HPAM qui contient le mot de passe du PFX : titre COMPLET exact et dossier.
+# Secret HPAM qui contient le mot de passe du PFX : titre COMPLET exact et dossier, de la
+# forme 'domaine\NomDuCoffre' (pas le nom du coffre seul ; cf. 99-site.yml.example).
 satellite_pfx_password_hpam_title: ""
 satellite_pfx_password_hpam_folder: ""
 
-# Secret HPAM du mot de passe de l'administrateur Satellite (titre COMPLET exact, dossier).
+# Secret HPAM du mot de passe de l'administrateur Satellite (titre COMPLET exact, dossier
+# 'domaine\NomDuCoffre').
 # L'installer reçoit un mot de passe jetable ; celui-ci est posé par l'API juste après.
 satellite_admin_password_hpam_title: ""
 satellite_admin_password_hpam_folder: ""

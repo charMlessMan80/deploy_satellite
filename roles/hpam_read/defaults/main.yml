@@ -1,7 +1,8 @@
 ---
 # ── Entrées par appel (passées en vars: par l'appelant) ─────────────────────────────────
 # hpam_read_secret_title : titre COMPLET et exact du secret. Obligatoire, aucun défaut.
-# hpam_read_folder_path  : chemin du dossier Secrets Safe. Obligatoire, aucun défaut.
+# hpam_read_folder_path  : dossier Secrets Safe, forme 'domaine\NomDuCoffre' (le nom du coffre
+#                          seul ne trouve rien). Obligatoire, aucun défaut.
 # hpam_read_purpose      : libellé lisible de l'usage (messages d'erreur), sans secret.
 hpam_read_purpose: "secret HPAM"
 

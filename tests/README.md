@@ -81,7 +81,7 @@ sautés. Le tableau dit explicitement ce qui est couvert.
 | secret, clé d'API, cookie absents de la sortie `-vvv` | oui | — | — |
 | déconnexion (succès et échec) | oui | — | — |
 | dossier avec antislash encodé (piège d'échappement 2.14) | oui | — | — |
-| titre exact : ambigu (2), préfixe seul (0), inconnu (0) | — | oui | — |
+| titre exact : ambigu (2), préfixe seul (0), inconnu (0) ; à 0 résultat, pistes affichées (préfixe de domaine du dossier, signalé si aucun antislash ; titre incomplet ; coffre inaccessible) | — | oui | — |
 | mot de passe vide | — | oui | — |
 | vérification TLS active (AC non fournie → refus, cause affichée) | — | oui | — |
 | paramètres manquants (titre, code d'instance) | — | oui | — |

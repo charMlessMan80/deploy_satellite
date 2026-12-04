@@ -84,6 +84,11 @@ grep -q '^POST /api/public/v3/Auth/Signout' "${LOG}" \
   || { echo "KO  : pas de déconnexion après échec"; fails=$((fails + 1)); }
 assert_fail "titre seulement préfixe -> 0 correspondance exacte" "0 secret(s) de titre exactement égal" -e t=prefix
 assert_fail "titre inconnu -> 0 correspondance" "0 secret(s) de titre exactement égal" -e t=nothing-here
+assert_fail "0 résultat -> pistes : préfixe de domaine, titre incomplet, coffre inaccessible" \
+  "Pistes : dossier sans préfixe de domaine (forme attendue 'domaine\\\\NomDuCoffre', reçu « Test\\\\Folder ») ; titre incomplet" \
+  -e t=nothing-here
+assert_fail "0 résultat, dossier sans antislash -> signalé" \
+  "reçu « CoffreSeul », sans aucun antislash" -e t=nothing-here -e f=CoffreSeul
 assert_fail "mot de passe vide -> échec" "mot de passe vide ou illisible" -e t=empty-pass
 assert_fail "AC non fournie -> la vérification TLS refuse le faux serveur" "CERTIFICATE_VERIFY_FAILED" \
   -e t=satellite-test-secret -e hpam_ca_path=''
