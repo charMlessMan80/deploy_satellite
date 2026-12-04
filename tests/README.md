@@ -39,7 +39,7 @@ sautés. Le tableau dit explicitement ce qui est couvert.
 | `guard_simulate`        | oui (happy path) | oui (`simulate=true` sur `prod.yml`) | — |
 | `check_hpam_tls` (TLS vérifié vers l'instance HPAM désignée et le service de clé d'API) | oui (faux HPAM, AC de test) | oui (AC non fournie → adresse de l'instance nommée ; service de clé injoignable → son adresse nommée) | Vraie AC interne, vrais serveurs P et Q : sur le seed. |
 | `check_seed`            | non | non | Sauté sous `simulate`. Dépend du `hostname -f` réel du seed, non représentable hors infra. |
-| `check_site_vars`       | oui | oui (alias, org, emplacement, URL HPAM, seed, code d'instance HPAM vides ; code hors P/Q ; variable HPAM à null, optionnelle ou non ; variable obligatoire à null) | — |
+| `check_site_vars`       | oui | oui (alias, org, emplacement, URL HPAM, seed, code d'instance HPAM vides ; code hors P/Q ; variable HPAM à null, optionnelle ou non ; variable obligatoire à null ; dossier HPAM sans antislash, PFX et admin) | — |
 | `check_system`          | oui | oui (RAM, CPU, swap, RHEL 8, aarch64, /var/log, cumul sur /, /tmp noexec, aucun montage, hostname court, majuscules, locale, compte SSSD) | Distribution RHEL (conteneur AlmaLinux) ; vrais faits de la VM ; **mémoire dynamique Hyper-V : non détectable, contrôle manuel**. |
 | `check_time` (chrony) | oui (sortie réelle de `chronyc tracking`, stub) | oui (non synchronisé, décalage 2,5 s, chronyd injoignable) | Vrai chronyd : sur la VM. |
 | `check_dns` (A + PTR + alias) | oui (résolution réelle : `--hostname`/`--add-host`) | oui (alias non résolu, alias ailleurs, PTR ≠ FQDN) | DNS de l'AD : sur la VM. |

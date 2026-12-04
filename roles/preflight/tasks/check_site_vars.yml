@@ -35,6 +35,25 @@
   loop_control:
     label: "{{ item }}"
 
+# Dossiers HPAM : forme 'domaine\NomDuCoffre' exigée. Le nom du coffre seul est accepté par
+# l'API mais ne trouve rien (constaté en qualification) : l'erreur n'apparaissait qu'à la
+# lecture du secret, sous forme de « 0 résultat ». Découverte par nom (*_hpam_folder) : un
+# futur secret HPAM est couvert sans toucher à ce contrôle. L'antislash est construit
+# ('%c' | format(92)) : en 2.14, '\\' dans une chaîne Jinja reste deux caractères.
+- name: "Dossier HPAM de la forme 'domaine\\NomDuCoffre'"
+  ansible.builtin.assert:
+    that: _bs in (lookup('ansible.builtin.vars', item, default='') | default('', true) | string)
+    fail_msg: >-
+      « {{ item }} » = « {{ lookup('ansible.builtin.vars', item, default='') }} » ne contient
+      pas d'antislash : forme attendue 'domaine\NomDuCoffre' (préfixe de domaine obligatoire,
+      pas le nom du coffre seul), en guillemets SIMPLES dans 99-site.yml.
+    quiet: true
+  vars:
+    _bs: "{{ '%c' | format(92) }}"
+  loop: "{{ query('ansible.builtin.varnames', '_hpam_folder$') | sort }}"
+  loop_control:
+    label: "{{ item }}"
+
 # Le code désigne l'INSTANCE HPAM qui détient les secrets, pas l'environnement du serveur :
 # aucune valeur n'est déduite de l'inventaire. L'hypothèse « environnement → instance »,
 # autrefois versionnée, s'est révélée fausse au premier run réel (401 sans indice).

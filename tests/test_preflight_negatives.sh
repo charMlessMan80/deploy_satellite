@@ -204,6 +204,13 @@ assert_fail "check_hpam_tls : service de clé d'API injoignable -> adresse nomm�
   "Connexion TLS vérifiée impossible vers https://localhost:18444/apikey (service de clé d'API)" \
   -i "${CONTAINER}" -e ansible_connection=local -e hpam_api_key_service_url=https://localhost:18444/apikey
 
+# Dossiers HPAM sans antislash (nom du coffre seul) : refus bloquant, forme rappelée.
+for v in satellite_pfx_password_hpam_folder satellite_admin_password_hpam_folder; do
+  assert_fail "check_site_vars refuse ${v} sans antislash" \
+    "« ${v} » = « CoffreSeul » ne contient pas d'antislash : forme attendue 'domaine\\\\NomDuCoffre'" \
+    -i "${CONTAINER}" -e ansible_connection=local -e "${v}=CoffreSeul"
+done
+
 # Variables HPAM à null : refus explicite qui nomme la variable (optionnelle ou obligatoire).
 assert_fail "check_site_vars refuse hpam_run_as_password à null" \
   "« hpam_run_as_password » est définie à null" \
